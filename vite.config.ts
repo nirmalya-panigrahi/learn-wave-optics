@@ -4,15 +4,9 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vitest/config';
 
-const repoName = process.env.GITHUB_REPOSITORY?.split('/')[1];
-const base =
-  process.env.GITHUB_PAGES === 'true' && repoName
-    ? `/${repoName}/`
-    : process.env.VITE_BASE_PATH || '/';
-
 export default defineConfig(() => {
   return {
-    base,
+    base: '/learn-wave-optics',
     plugins: [
       react(),
       tailwindcss(),
