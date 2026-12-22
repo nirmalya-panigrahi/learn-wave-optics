@@ -1,0 +1,6 @@
+{
+  "name": "Optica — IPhO Wavefronts & Caustics",
+  "description": "Interactive variational optics workbench exploring Fermat paths, Malus-Dupin wavefronts, Huygens diffraction envelopes, fold and cusp caustics, and Seidel aberrations on a single unified canvas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

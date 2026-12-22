@@ -1,0 +1,378 @@
+{
+  "schema_delta": {
+    "base_version": "1.0.0",
+    "target_version": "1.1.0",
+    "delta_only": true
+  },
+  "added_epistemic_policy": {
+    "cross_check_required": true,
+    "flag_unverified_rules_of_thumb": true,
+    "verification_hooks": [
+      "check_snell_and_eikonal_continuity",
+      "check_jacobian_sign_vs_branch_count",
+      "check_energy_flux_conservation",
+      "check_asymptotic_scaling_exponents"
+    ]
+  },
+  "added_canvas_contract_extensions": {
+    "state_variables": [
+      "anisotropy_tensor_eps",
+      "dispersion_slope_dn_dlambda"
+    ],
+    "synchronized_views": [
+      "branch_multiplicity_heatmap",
+      "stationary_phase_landscape"
+    ],
+    "global_modes": [
+      "anisotropic_and_grin_media"
+    ]
+  },
+  "new_sections": [
+    {
+      "id": "anisotropic_and_grin_media",
+      "title": "Anisotropic Media and Wavefront-Ray Splitting",
+      "canvas_default_mode": "anisotropic_and_grin_media",
+      "lemmas": [
+        {
+          "id": "uniaxial_walkoff_and_double_refraction",
+          "title": "Uniaxial Double Refraction and Poynting Walk-Off",
+          "canvas_layer_binding": [
+            "wavelet_circles",
+            "ray_bundle",
+            "phase_isophotes",
+            "opl_deformation_profile"
+          ],
+          "statement": "In a uniaxial crystal, ordinary waves have spherical index surfaces while extraordinary waves have ellipsoidal index surfaces; energy propagates along the Poynting normal to the index surface, creating walk-off angles between phase normal k and ray direction S.",
+          "key_invariants": [
+            "Tangential phase-matching (k_t) holds across the boundary even when k and ray direction diverge.",
+            "Walk-off vanishes along the optic axis and reaches its maximum at an intermediate crystal-dependent angle."
+          ],
+          "degenerate_and_boundary_limits": {
+            "paraxial_limit": "Near-normal incidence along the optic axis reduces both sheets to nearly identical spherical wavelets.",
+            "caustic_cusp_singularity": "Curved crystal boundaries produce distinct ordinary and extraordinary caustics that can cross or bifurcate.",
+            "grazing_incidence": "Internal conical or near-grazing refraction exposes strong polarization-dependent transmission."
+          },
+          "draggable_visual_controls": [
+            {
+              "name": "optic_axis_angle",
+              "type": "slider",
+              "effect": "Rotates the crystal c-axis relative to the interface normal."
+            },
+            {
+              "name": "birefringence_delta_n",
+              "type": "slider",
+              "effect": "Adjusts n_e - n_o separation and walk-off angle."
+            }
+          ],
+          "ipho_problem_use_cases": [
+            "Calculating extraordinary ray paths and spatial beam displacement in calcite slabs.",
+            "Distinguishing phase-velocity Snell's law from group/energy walk-off in Olympiad problems."
+          ],
+          "common_pitfalls": [
+            "Applying scalar Snell's law n_e sin(theta_i) = n_e sin(theta_r) using the ray angle instead of the wavevector angle.",
+            "Assuming extraordinary rays are always coplanar with the incidence plane when the optic axis is skewed."
+          ],
+          "verification_checks": [
+            "check_snell_and_eikonal_continuity",
+            "check_energy_flux_conservation"
+          ]
+        }
+      ]
+    }
+  ],
+  "new_lemmas_in_existing_sections": {
+    "variational_foundations": [
+      {
+        "id": "eikonal_and_luneburg_trajectories",
+        "title": "Eikonal Transport and Gradient-Index Ducts",
+        "canvas_layer_binding": [
+          "ray_bundle",
+          "opl_deformation_profile",
+          "wavefront_contours"
+        ],
+        "statement": "In smooth inhomogeneous media, |grad S|^2 = n(r)^2 governs ray curvature d/ds(n dr/ds) = grad n, allowing radial index profiles to fold rays into periodic ducts or exact spherical foci.",
+        "key_invariants": [
+          "Optical angular momentum (Bouguer's invariant): n(r) r sin(phi) = const in radially symmetric media.",
+          "Translation invariance along z preserves n(x, y) sin(theta_z) = const."
+        ],
+        "degenerate_and_boundary_limits": {
+          "paraxial_limit": "Parabolic profiles n^2(r) = n_0^2 (1 - g^2 r^2) yield harmonic-oscillator ray trajectories with exact period 2 pi / g.",
+          "caustic_cusp_singularity": "Turning points where n(r_min) = L/r_min form circular caustics bounding the guided core.",
+          "grazing_incidence": "Rays launched nearly parallel to the axis stay trapped; steep angles leak out of finite-aperture ducts."
+        },
+        "draggable_visual_controls": [
+          {
+            "name": "profile_family",
+            "type": "selector",
+            "options": [
+              "maxwell_fisheye",
+              "luneburg_lens",
+              "parabolic_grin",
+              "power_law_cladding"
+            ],
+            "effect": "Switches the radial refractive-index law n(r)."
+          },
+          {
+            "name": "launch_impact_parameter",
+            "type": "slider",
+            "effect": "Sweeps rays from axial to turning-point capture."
+          }
+        ],
+        "ipho_problem_use_cases": [
+          "Computing focal surfaces and imaging magnification in Luneburg and Maxwell fisheye lenses.",
+          "Finding modal cutoffs and turning radii in graded-index optical fibers."
+        ],
+        "common_pitfalls": [
+          "Writing d^2 r / ds^2 = grad n instead of d/ds(n dr/ds) = grad n.",
+          "Assuming Bouguer's invariant holds when the index profile is eccentric or azimuthally modulated."
+        ],
+        "verification_checks": [
+          "check_snell_and_eikonal_continuity"
+        ]
+      },
+      {
+        "id": "gouy_phase_and_conjugate_jumps",
+        "title": "Gouy Phase Accumulation Across Focal Conjugates",
+        "canvas_layer_binding": [
+          "opl_deformation_profile",
+          "conjugate_markers",
+          "pupil_phasor_or_aberration_map"
+        ],
+        "statement": "As a confined wave passes through focal lines or point conjugates, transverse confinement adds a geometric phase shift delta Phi_G = - (m/2) pi per focal dimension crossed, shifting interference fringes relative to plane-wave OPL.",
+        "key_invariants": [
+          "m = 1 for cylindrical line focus (pi/2 shift), m = 2 for stigmatic point focus (pi shift).",
+          "Total phase along the axis equals k S_geom + Phi_G."
+        ],
+        "degenerate_and_boundary_limits": {
+          "paraxial_limit": "Gaussian and paraxial Kirchhoff integrals reproduce the smooth arctan(z / z_R) transition.",
+          "caustic_cusp_singularity": "Across a caustic fold, phase jumps by pi/2 in the asymptotic Airy matching between illuminated and caustic sheets.",
+          "grazing_incidence": "Extreme truncation invalidates smooth paraxial Gouy-shift formulas."
+        },
+        "draggable_visual_controls": [
+          {
+            "name": "focus_dimensionality",
+            "type": "selector",
+            "options": [
+              "line_focus_1d",
+              "point_focus_2d",
+              "astigmatic_split"
+            ],
+            "effect": "Changes the Gouy phase step across the focal waist."
+          },
+          {
+            "name": "axial_scan_z",
+            "type": "slider",
+            "effect": "Tracks phase advance and fringe inversion before and after focus."
+          }
+        ],
+        "ipho_problem_use_cases": [
+          "Explaining central bright-to-dark fringe flips in Lloyd's mirror and focused interferometers.",
+          "Separating chromatic dispersion shifts from geometric Gouy phase shifts."
+        ],
+        "common_pitfalls": [
+          "Applying a full pi Gouy shift to a cylindrical line focus instead of pi/2.",
+          "Double-counting the pi phase flip from specular reflection on a denser medium."
+        ],
+        "verification_checks": [
+          "check_asymptotic_scaling_exponents"
+        ]
+      }
+    ],
+    "huygens_and_diffraction_envelopes": [
+      {
+        "id": "angular_spectrum_truncation",
+        "title": "Angular Spectrum Truncation and Evanescent Cutoffs",
+        "canvas_layer_binding": [
+          "pupil_phasor_or_aberration_map",
+          "wavefront_contours",
+          "ray_bundle"
+        ],
+        "statement": "Decomposing a field into plane waves exp(i k_x x + i k_y y + i k_z z) separates propagating modes (k_perp < k) from exponentially decaying evanescent modes (k_perp > k), so aperture truncation bounds both resolution and caustic sharpness.",
+        "key_invariants": [
+          "Dispersion lock: k_z = sqrt(k^2 - k_x^2 - k_y^2) for propagating components.",
+          "Parseval-like transverse energy conservation across propagation planes for non-evanescent spectra."
+        ],
+        "degenerate_and_boundary_limits": {
+          "paraxial_limit": "k_z approx k - k_perp^2 / (2 k), recovering Fresnel paraxial propagation.",
+          "caustic_cusp_singularity": "Sharp high-frequency cutoffs add Gibbs-like ringing flanking Airy and Pearcey peaks.",
+          "grazing_incidence": "Modes near k_perp = k undergo rapid phase walk-off and strong reflection sensitivity."
+        },
+        "draggable_visual_controls": [
+          {
+            "name": "cutoff_frequency_ratio",
+            "type": "slider",
+            "effect": "Clips spatial frequencies relative to wavenumber k."
+          },
+          {
+            "name": "propagation_distance_z",
+            "type": "slider",
+            "effect": "Advances the spectrum and damps sub-wavelength tails."
+          }
+        ],
+        "ipho_problem_use_cases": [
+          "Explaining why sub-wavelength caustic features vanish beyond a few wavelengths.",
+          "Checking aliasing and spatial-sampling limits in Fourier optics problems."
+        ],
+        "common_pitfalls": [
+          "Keeping the positive square root for imaginary k_z and causing unphysical exponential blow-up.",
+          "Treating near-field evanescent decay as an optical path difference."
+        ],
+        "verification_checks": [
+          "check_energy_flux_conservation"
+        ]
+      }
+    ],
+    "caustics_and_catastrophe_geometry": [
+      {
+        "id": "rainbow_descartes_and_order_caustics",
+        "title": "Higher-Order Internal-Reflection Caustics (Rainbow Family)",
+        "canvas_layer_binding": [
+          "ray_bundle",
+          "caustic_curve",
+          "jacobian_determinant_strip"
+        ],
+        "statement": "Rays undergoing p - 1 internal reflections inside a sphere or cylinder form a maximum-deflection fold caustic at sin(theta_i) = sqrt((p^2 - n^2) / (p^2 - 1)), with chromatic dispersion shifting each order's caustic angle.",
+        "key_invariants": [
+          "Minimum/maximum deviation condition d(Theta_p)/d(theta_i) = 0 coincides with ray-map Jacobian collapse.",
+          "Adjacent reflection orders flip angular sweep direction and parity."
+        ],
+        "degenerate_and_boundary_limits": {
+          "paraxial_limit": "Near-normal rays stay close to forward or backward axes and miss the caustic pile-up.",
+          "caustic_cusp_singularity": "Two-droplet or index-perturbed overlaps create interference cusps and supernumerary bow shifts.",
+          "grazing_incidence": "At theta_i = pi/2, Fresnel reflectance approaches unity while deviation sits strictly inside the caustic bound."
+        },
+        "draggable_visual_controls": [
+          {
+            "name": "reflection_order_p",
+            "type": "slider",
+            "range": "[1, 5]",
+            "effect": "Selects primary, secondary, or higher-order internal-reflection caustics."
+          },
+          {
+            "name": "droplet_refractive_index",
+            "type": "slider",
+            "effect": "Sweeps n across dispersion bands to track caustic shift."
+          }
+        ],
+        "ipho_problem_use_cases": [
+          "Deriving primary and secondary rainbow angles and Alexander's dark band.",
+          "Checking whether higher-order rainbows are physically observable for a given index n."
+        ],
+        "common_pitfalls": [
+          "Using the primary-bow angle formula for secondary or tertiary orders.",
+          "Forgetting that Alexander's dark band is a geometric exclusion zone, not complete absence of scattered light."
+        ],
+        "verification_checks": [
+          "check_jacobian_sign_vs_branch_count",
+          "check_energy_flux_conservation"
+        ]
+      }
+    ],
+    "aberration_surfaces_and_ray_bundles": [
+      {
+        "id": "spherical_aberration_caustic_horn",
+        "title": "Spherical Aberration Caustic Horn and Marginal Focus",
+        "canvas_layer_binding": [
+          "ray_bundle",
+          "caustic_curve",
+          "jacobian_determinant_strip"
+        ],
+        "statement": "In a rotationally symmetric lens or mirror with W_040 != 0, marginal rays intersect the axis closer to the optic than paraxial rays, forming a horn-shaped caustic envelope whose apex sits at the marginal focus.",
+        "key_invariants": [
+          "Longitudinal spherical aberration scales with aperture radius squared (rho^2) in Seidel order.",
+          "Transverse ray error scales as rho^3 relative to the paraxial image plane."
+        ],
+        "degenerate_and_boundary_limits": {
+          "paraxial_limit": "Caustic horn collapses to a point at the paraxial focus as rho -> 0.",
+          "caustic_cusp_singularity": "The horn tip is a rotationally symmetric cusp/focal point; off-axis slices show symmetric fold branches.",
+          "grazing_incidence": "Aplanatic or Cartesian-oval surfaces are required to eliminate spherical aberration for a conjugate pair."
+        },
+        "draggable_visual_controls": [
+          {
+            "name": "spherical_coeff_w040",
+            "type": "slider",
+            "effect": "Varies under-corrected or over-corrected spherical aberration."
+          },
+          {
+            "name": "stop_radius_rho_max",
+            "type": "slider",
+            "effect": "Clips marginal rays and narrows the caustic horn."
+          }
+        ],
+        "ipho_problem_use_cases": [
+          "Finding the minimum-blur plane (circle of least confusion) for spherical mirrors.",
+          "Designing aspheric correction profiles from exact OPL equality."
+        ],
+        "common_pitfalls": [
+          "Placing the detector at the midpoint between paraxial and marginal foci when the caustic profile is skewed.",
+          "Assuming a single aspheric surface eliminates spherical aberration for all object distances simultaneously."
+        ],
+        "verification_checks": [
+          "check_jacobian_sign_vs_branch_count",
+          "check_snell_and_eikonal_continuity"
+        ]
+      }
+    ]
+  },
+  "lemma_additions_to_existing_items": {
+    "fermat_stationary_deformation": {
+      "verification_checks": [
+        "check_snell_and_eikonal_continuity",
+        "check_jacobian_sign_vs_branch_count"
+      ]
+    },
+    "malus_dupin_orthogonality": {
+      "verification_checks": [
+        "check_snell_and_eikonal_continuity"
+      ]
+    },
+    "huygens_envelope_construction": {
+      "verification_checks": [
+        "check_snell_and_eikonal_continuity"
+      ]
+    },
+    "fresnel_zones_and_phasors": {
+      "verification_checks": [
+        "check_asymptotic_scaling_exponents"
+      ]
+    },
+    "airy_diffraction_envelopes": {
+      "verification_checks": [
+        "check_asymptotic_scaling_exponents",
+        "check_energy_flux_conservation"
+      ]
+    },
+    "caustic_fold_singularity": {
+      "verification_checks": [
+        "check_jacobian_sign_vs_branch_count"
+      ]
+    },
+    "caustic_cusp_singularity": {
+      "canvas_layer_binding_additions": [
+        "branch_multiplicity_heatmap"
+      ],
+      "verification_checks": [
+        "check_jacobian_sign_vs_branch_count",
+        "check_asymptotic_scaling_exponents"
+      ]
+    },
+    "evolute_caustic_duality": {
+      "verification_checks": [
+        "check_snell_and_eikonal_continuity"
+      ]
+    },
+    "seidel_wavefront_surfaces": {
+      "verification_checks": [
+        "check_snell_and_eikonal_continuity"
+      ]
+    },
+    "astigmatism_and_coma_bundles": {
+      "canvas_layer_binding_additions": [
+        "branch_multiplicity_heatmap"
+      ],
+      "verification_checks": [
+        "check_jacobian_sign_vs_branch_count"
+      ]
+    }
+  }
+}

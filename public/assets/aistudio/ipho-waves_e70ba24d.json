@@ -1,0 +1,331 @@
+{
+  "app_title": "IPhO Wavefronts, Caustics, and Ray Bundles",
+  "schema_version": "1.0.0",
+  "target_level": "IPhO",
+  "unified_canvas_contract": {
+    "state_variables": [
+      "wavefront_seed_sigma_0",
+      "boundary_geometry_gamma",
+      "ray_parameter_u",
+      "optical_path_length_S",
+      "wavenumber_k",
+      "pupil_aperture_radius"
+    ],
+    "synchronized_views": [
+      "ray_and_phase_plane",
+      "opl_deformation_profile",
+      "jacobian_determinant_strip",
+      "pupil_phasor_or_aberration_map"
+    ],
+    "global_modes": [
+      "variational_opl",
+      "huygens_diffraction",
+      "caustic_catastrophes",
+      "aberration_bundles"
+    ]
+  },
+  "sections": [
+    {
+      "id": "variational_foundations",
+      "title": "Variational Foundations and Wavefront Geometry",
+      "canvas_default_mode": "variational_opl",
+      "lemmas": [
+        {
+          "id": "fermat_stationary_deformation",
+          "title": "Fermat Stationary-Path Deformation and Conjugate Points",
+          "canvas_layer_binding": ["ray_bundle", "opl_deformation_profile", "conjugate_markers"],
+          "statement": "Physical rays extremize the optical path functional S[gamma] = integral n(r) ds between fixed endpoints (or from a wavefront to a point). Under first-order transverse variations delta gamma, delta S = 0; the sign of delta^2 S tracks whether the target lies before or after a conjugate focal point.",
+          "key_invariants": [
+            "First variation vanishes along every geometric ray: delta S = 0.",
+            "Number of negative eigenvalues of the second variation (Morse index) equals the count of focal conjugates crossed along the ray.",
+            "Stationary phase condition d(k S)/du = 0 at caustics coincides with coalescence of adjacent paths."
+          ],
+          "degenerate_and_boundary_limits": {
+            "paraxial_limit": "Small-angle expansion reduces S[gamma] to a positive-definite quadratic form away from the focal plane, making the axial ray a strict minimum.",
+            "caustic_cusp_singularity": "At a focal point or caustic, two or more stationary paths merge; the Hessian of S(u) becomes singular and third-order terms govern interference.",
+            "grazing_incidence": "Along a grazing ray tangent to a boundary, optical path derivatives with respect to impact parameter approach a one-sided constraint rather than an interior extremum."
+          },
+          "draggable_visual_controls": [
+            { "name": "path_perturbation_profile", "type": "spline_handle", "range": "[-1, 1]", "effect": "Deforms trial paths around the true ray and updates delta S in real time." },
+            { "name": "receiver_position_z", "type": "slider", "effect": "Moves the observation plane across focal conjugates to flip delta^2 S curvature." },
+            { "name": "index_gradient_alpha", "type": "slider", "effect": "Adjusts background refractive index profile n(r)." }
+          ],
+          "ipho_problem_use_cases": [
+            "Deriving Snell's law and eikonal trajectories in graded-index media with constraints.",
+            "Determining phase shifts (Gouy-like shifts) when a beam crosses a line focus."
+          ],
+          "common_pitfalls": [
+            "Assuming Fermat's principle always requires a minimum; reflection off concave mirrors can yield maxima or saddle points.",
+            "Forgetting endpoint transversality conditions when rays terminate on a moving or curved wavefront rather than a point."
+          ]
+        },
+        {
+          "id": "malus_dupin_orthogonality",
+          "title": "Malus-Dupin Theorem and Wavefront Transport",
+          "canvas_layer_binding": ["wavefront_contours", "ray_normals", "refractive_interface"],
+          "statement": "A normal congruence of rays remains orthogonal to a family of equiphase surfaces after any finite number of specular reflections or refractions in an isotropic medium.",
+          "key_invariants": [
+            "grad S = n s_hat is preserved across smooth interfaces via continuity of tangential wavevector components.",
+            "Optical path difference between any two rays connecting two wavefronts is strictly constant."
+          ],
+          "degenerate_and_boundary_limits": {
+            "paraxial_limit": "Wavefronts are well approximated by paraboloids whose radii of curvature obey scalar vergence addition.",
+            "caustic_cusp_singularity": "Wavefront self-intersection marks where normals cross; orthogonality holds per sheet, not across overlapping sheets.",
+            "grazing_incidence": "Evanescent or critically refracted components break the simple propagating normal-congruence picture."
+          },
+          "draggable_visual_controls": [
+            { "name": "interface_curvature_kappa", "type": "slider", "effect": "Warps the refracting/reflecting boundary while keeping normals locked to S contours." },
+            { "name": "index_ratio_n2_n1", "type": "slider", "effect": "Controls refraction bend and total internal reflection onset." }
+          ],
+          "ipho_problem_use_cases": [
+            "Finding exact aplanatic or stigmatic surface shapes from constant-OPL conditions.",
+            "Checking whether a proposed ray family is physically realizable as a wavefront-driven bundle."
+          ],
+          "common_pitfalls": [
+            "Applying Malus-Dupin to anisotropic crystals without distinguishing ray direction from wavevector normal.",
+            "Treating skew rays from non-normal congruences as if they possess a single smooth wavefront."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "huygens_and_diffraction_envelopes",
+      "title": "Huygens Envelopes and Diffraction Limits",
+      "canvas_default_mode": "huygens_diffraction",
+      "lemmas": [
+        {
+          "id": "huygens_envelope_construction",
+          "title": "Huygens Secondary-Wavelet Envelopes",
+          "canvas_layer_binding": ["wavelet_circles", "envelope_curve", "phase_isophotes"],
+          "statement": "The advancing wavefront at time t + dt is the envelope of spherical (or elliptical, in anisotropic media) secondary wavelets emitted from every point on the wavefront at time t, weighted by obliquity.",
+          "key_invariants": [
+            "Envelope tangency condition: F(x, t; u) = 0 and dF/du = 0.",
+            "Phase advance along the envelope matches c dt modulo 2 pi."
+          ],
+          "degenerate_and_boundary_limits": {
+            "paraxial_limit": "Circular wavelets reduce to parabolic arcs; envelope shifts match Fresnel approximation.",
+            "caustic_cusp_singularity": "Where the envelope folds back on itself, wavelet interference produces a non-uniform amplitude spike rather than a single smooth sheet.",
+            "grazing_incidence": "Backward-wavelet suppression and boundary shadowing invalidate naive symmetric envelopes."
+          },
+          "draggable_visual_controls": [
+            { "name": "propagation_step_dt", "type": "slider", "effect": "Expands wavelet radii and advances the envelope." },
+            { "name": "wavelet_density_N", "type": "slider", "effect": "Varies sample count to expose constructive vs. destructive overlap." },
+            { "name": "obliquity_toggle", "type": "toggle", "effect": "Switches between unweighted geometric envelope and inclination-weighted field." }
+          ],
+          "ipho_problem_use_cases": [
+            "Constructing extraordinary-ray wavefronts in uniaxial crystals.",
+            "Reconciling geometric shadow boundaries with edge-diffracted waves."
+          ],
+          "common_pitfalls": [
+            "Believing the envelope itself proves zero back-propagation without the Kirchhoff-Fresnel obliquity factor.",
+            "Confusing geometric envelope construction with exact full-wave Helmholtz solution near apertures."
+          ]
+        },
+        {
+          "id": "fresnel_zones_and_phasors",
+          "title": "Fresnel Half-Period Zones and Phasor Folding",
+          "canvas_layer_binding": ["fresnel_rings", "phasor_spiral", "aperture_mask"],
+          "statement": "Partitioning an unobstructed wavefront relative to an observation point P into zones whose path lengths differ by lambda/2 yields an alternating series whose sum equals half the first-zone contribution (up to sign/phase).",
+          "key_invariants": [
+            "Zone area scaling: A_m approx pi lambda (r_0 d) / (r_0 + d) for small angles.",
+            "Asymptotic Cornu spiral convergence to definite complex endpoints."
+          ],
+          "degenerate_and_boundary_limits": {
+            "paraxial_limit": "Equal path increments map to nearly equal annular areas, giving clean alternating cancellation.",
+            "caustic_cusp_singularity": "Near a focus, zone-radius formulas diverge and require stationary-phase integrals over the full pupil.",
+            "grazing_incidence": "Projection foreshortening distorts circular zones into elongated ellipses with strong amplitude taper."
+          },
+          "draggable_visual_controls": [
+            { "name": "zone_count_or_aperture", "type": "slider", "effect": "Truncates the phasor spiral at a chosen Fresnel number." },
+            { "name": "obstruction_mode", "type": "selector", "options": ["open", "opaque_disk", "zone_plate", "half_plane"], "effect": "Applies zone blocking and updates on-axis intensity." }
+          ],
+          "ipho_problem_use_cases": [
+            "Analyzing Arago-Poisson spot intensity and phase reversal.",
+            "Estimating focal gain and phase-reversal zones in Fresnel zone plates."
+          ],
+          "common_pitfalls": [
+            "Applying the half-first-zone rule when the aperture is smaller than the first Fresnel zone.",
+            "Ignoring the pi/2 phase shift between the resultant phasor and the first-zone vector."
+          ]
+        },
+        {
+          "id": "airy_diffraction_envelopes",
+          "title": "Airy Diffraction Envelopes and Uniform Caustic Scaling",
+          "canvas_layer_binding": ["airy_intensity_envelope", "ray_bundle", "phase_isophotes"],
+          "statement": "Near a fold caustic, the Helmholtz field transitions from oscillatory interference on the illuminated side to exponential decay on the dark side according to the Airy function Ai(zeta), where zeta scales as k^(2/3) times signed distance from the caustic.",
+          "key_invariants": [
+            "Boundary-layer width scales as lambda^(2/3) R^(1/3) (not diffraction-limited lambda f / D).",
+            "Peak intensity near a fold scales as k^(1/3) relative to incident amplitude."
+          ],
+          "degenerate_and_boundary_limits": {
+            "paraxial_limit": "Far from the fold, asymptotic Airy expansions reproduce two-beam interference fringes.",
+            "caustic_cusp_singularity": "At a cusp, the fold approximation fails and must be replaced by the Pearcey integral with k^(1/2) peak scaling.",
+            "grazing_incidence": "Edge diffraction and surface waves compete with the caustic Airy profile."
+          },
+          "draggable_visual_controls": [
+            { "name": "wavelength_lambda", "type": "slider", "effect": "Shifts fringe spacing and demonstrates the k^(2/3) vs k^(1/2) scaling." },
+            { "name": "fold_curvature_R", "type": "slider", "effect": "Adjusts caustic radius of curvature and fringe compression." }
+          ],
+          "ipho_problem_use_cases": [
+            "Explaining supernumerary bows in rainbow optics beyond geometric Descartes angles.",
+            "Estimating fringe spacing and peak enhancement near curved reflecting caustics."
+          ],
+          "common_pitfalls": [
+            "Using geometric ray density (which blows up to infinity) to predict peak brightness at a caustic.",
+            "Applying Fraunhofer 1/D scaling to a caustic-formed focal region."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "caustics_and_catastrophe_geometry",
+      "title": "Caustics and Catastrophe Singularities",
+      "canvas_default_mode": "caustic_catastrophes",
+      "lemmas": [
+        {
+          "id": "caustic_fold_singularity",
+          "title": "Fold Caustics and Jacobian Degeneracy",
+          "canvas_layer_binding": ["ray_bundle", "caustic_curve", "jacobian_determinant_strip"],
+          "statement": "A fold caustic (A_2 catastrophe) occurs along the locus where the Jacobian determinant J = det(d(x, y)/d(u, s)) of the ray map vanishes transversely, causing two real ray branches to coalesce and disappear.",
+          "key_invariants": [
+            "J = 0 along the caustic envelope; sign of J flips across the fold.",
+            "Local branch count changes by Delta N = 2 across the fold boundary."
+          ],
+          "degenerate_and_boundary_limits": {
+            "paraxial_limit": "A planar fold degenerates to a single focal point or line when curvature symmetry is exact.",
+            "caustic_cusp_singularity": "Where grad J becomes parallel to the caustic tangent, the fold turns back on itself to form a cusp.",
+            "grazing_incidence": "Boundary-anchored rays can produce virtual or truncated folds outside the physical medium."
+          },
+          "draggable_visual_controls": [
+            { "name": "mirror_or_lens_profile", "type": "selector", "options": ["circular_arc", "parabolic_tilt", "sinusoidal_ripple"], "effect": "Changes ray-map Jacobian and fold shape." },
+            { "name": "source_distance", "type": "slider", "effect": "Moves point source to alter caustic branch separation." }
+          ],
+          "ipho_problem_use_cases": [
+            "Finding the envelope of reflected rays inside a circular mirror (cardioid/nephroid limits).",
+            "Determining how many distinct rays reach a detector on either side of a caustic."
+          ],
+          "common_pitfalls": [
+            "Confusing a caustic with the locus of midpoints or equal-angle intersections of arbitrary rays.",
+            "Forgetting that rays remain tangent to the caustic, not normal to it."
+          ]
+        },
+        {
+          "id": "caustic_cusp_singularity",
+          "title": "Cusp Caustics and Branch Multiplicity",
+          "canvas_layer_binding": ["ray_bundle", "caustic_curve", "branch_counter_badge"],
+          "statement": "A cusp caustic (A_3 catastrophe) joins two fold branches at a sharp vertex where three real rays coalesce; inside the cusp cone three rays exist, while outside only one remains.",
+          "key_invariants": [
+            "Local cubic-to-quartic generating function: Phi(t) = t^4/4 + a t^2/2 + b t.",
+            "Branch count jump: 1 ray outside the cusp -> 3 rays inside (Delta N = +2)."
+          ],
+          "degenerate_and_boundary_limits": {
+            "paraxial_limit": "Opening angle of the cusp narrows to zero as aberrations vanish, collapsing to a stigmatic focus.",
+            "caustic_cusp_singularity": "At the cusp tip itself, all three stationary points coincide; local optics requires the Pearcey diffraction integral.",
+            "grazing_incidence": "Asymmetric incidence shifts the cusp off-axis and can clip one fold branch against the aperture."
+          },
+          "draggable_visual_controls": [
+            { "name": "cusp_control_a", "type": "slider", "effect": "Controls quadratic unfolding parameter." },
+            { "name": "cusp_control_b", "type": "slider", "effect": "Controls tilt/asymmetry unfolding parameter." }
+          ],
+          "ipho_problem_use_cases": [
+            "Counting internal reflections and ray multiplicities in spherical-aberration cones.",
+            "Analyzing caustic networks in curved liquid interfaces and optical fibers."
+          ],
+          "common_pitfalls": [
+            "Assuming the brightest point is always the cusp tip rather than the constructive interference ridge.",
+            "Miscounting rays when one branch is blocked by total internal reflection or aperture clipping."
+          ]
+        },
+        {
+          "id": "evolute_caustic_duality",
+          "title": "Evolute-Involute Duality for Curved Reflectors",
+          "canvas_layer_binding": ["reflector_curve", "caustic_curve", "normal_rays"],
+          "statement": "For normal incidence on a smooth planar curve Gamma, the reflected ray congruence forms the evolute of Gamma; conversely, wavefronts are involutes of the caustic.",
+          "key_invariants": [
+            "Arc-length change along the evolute equals the difference between the two principal radii of curvature.",
+            "Tangent to the caustic is the local ray direction; center of curvature of Gamma lies on the caustic."
+          ],
+          "degenerate_and_boundary_limits": {
+            "paraxial_limit": "Osculating circle approximation places the paraxial focus at R/2.",
+            "caustic_cusp_singularity": "Extrema of curvature along Gamma correspond to cusps on the evolute.",
+            "grazing_incidence": "Oblique incidence breaks direct evolute equivalence and requires generalized caustic construction."
+          },
+          "draggable_visual_controls": [
+            { "name": "curvature_modulation", "type": "slider", "effect": "Adds higher-order curvature variation to generate cusps on the evolute." },
+            { "name": "incidence_angle_theta", "type": "slider", "effect": "Tilts incoming bundle to show departure from strict evolute duality." }
+          ],
+          "ipho_problem_use_cases": [
+            "Rapidly sketching caustics of non-circular mirrors from curvature extrema.",
+            "Relating focal length tolerances to surface-figure errors."
+          ],
+          "common_pitfalls": [
+            "Applying the evolute theorem directly to oblique collimated beams without transforming the wavefront first."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aberration_surfaces_and_ray_bundles",
+      "title": "Aberration Surfaces and Ray Bundles",
+      "canvas_default_mode": "aberration_bundles",
+      "lemmas": [
+        {
+          "id": "seidel_wavefront_surfaces",
+          "title": "Seidel Wavefront Aberration Surfaces",
+          "canvas_layer_binding": ["reference_sphere", "wavefront_contours", "pupil_phasor_or_aberration_map"],
+          "statement": "Monochromatic wave aberrations are represented by the optical path deviation W(rho, theta) between the actual exit wavefront and a reference sphere centered on the ideal image point; transverse ray errors satisfy delta r proportional to grad_pupil W.",
+          "key_invariants": [
+            "Ray-aberration gradient law: delta x = (R / n) dW/dx_p, delta y = (R / n) dW/dy_p.",
+            "Defocus shifts W by a quadratic pupil term (W_20 rho^2), shifting longitudinal focus without changing higher-order caustic topology."
+          ],
+          "degenerate_and_boundary_limits": {
+            "paraxial_limit": "W = 0 identically; all pupil gradients vanish at the reference image point.",
+            "caustic_cusp_singularity": "Zeros of grad_pupil W locate ray intersections; double roots of the Hessian produce caustic folds and cusps.",
+            "grazing_incidence": "Seidel truncation fails; full exact ray-bundle OPL surfaces must be retained."
+          },
+          "draggable_visual_controls": [
+            { "name": "w040_spherical", "type": "slider", "effect": "Adjusts spherical aberration coefficient." },
+            { "name": "w131_coma", "type": "slider", "effect": "Adjusts coma coefficient." },
+            { "name": "w222_astigmatism", "type": "slider", "effect": "Adjusts astigmatism coefficient." },
+            { "name": "w20_defocus", "type": "slider", "effect": "Shifts axial observation plane." }
+          ],
+          "ipho_problem_use_cases": [
+            "Connecting wavefront tolerances (e.g., Rayleigh lambda/4 criterion) to transverse spot diagrams.",
+            "Balancing defocus against spherical aberration to minimize RMS wavefront error."
+          ],
+          "common_pitfalls": [
+            "Confusing wavefront aberration W (scalar path error) with transverse ray aberration (vector slope error).",
+            "Treating Maréchal/Rayleigh criteria as exact for strongly caustic-dominated beams."
+          ]
+        },
+        {
+          "id": "astigmatism_and_coma_bundles",
+          "title": "Astigmatic Focal Lines and Comatic Caustic Cones",
+          "canvas_layer_binding": ["ray_bundle", "tangential_sagittal_markers", "caustic_curve"],
+          "statement": "Off-axis bundles split into separated tangential and sagittal focal lines (astigmatism) with a circle of least confusion between them, while coma produces a 60-degree caustic wedge whose envelope governs flare asymmetry.",
+          "key_invariants": [
+            "Coddington-like focal separation scales with field angle squared for astigmatism and linearly with aperture squared times field for coma.",
+            "Coma caustic half-angle is fixed at arcsin(1/3) approx 19.5 deg (often cited as a 60 deg full wedge in textbook approximations only if misread; verify exact cone angle from W_131)."
+          ],
+          "degenerate_and_boundary_limits": {
+            "paraxial_limit": "Tangential and sagittal focal surfaces coincide at the paraxial image plane.",
+            "caustic_cusp_singularity": "The comatic cusp vertex anchors the flare tip; defocusing sweeps the bundle across the astigmatic waist.",
+            "grazing_incidence": "Extreme obliquity turns focal lines into extended grazing caustics where Seidel scaling breaks down."
+          },
+          "draggable_visual_controls": [
+            { "name": "field_angle_h", "type": "slider", "effect": "Scales astigmatic separation and comatic flare." },
+            { "name": "stop_position_z", "type": "slider", "effect": "Moves aperture stop to alter coma and distortion coupling." }
+          ],
+          "ipho_problem_use_cases": [
+            "Identifying best-focus planes in off-axis imaging systems.",
+            "Separating geometric flare width from diffraction-limited PSF width."
+          ],
+          "common_pitfalls": [
+            "Repeating unverified cone-angle rules of thumb without checking the pupil derivative of W_131.",
+            "Assuming the circle of least confusion always yields maximum peak irradiance (diffraction can favor another plane)."
+          ]
+        }
+      ]
+    }
+  ]
+}
