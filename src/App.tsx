@@ -24,26 +24,29 @@ export default function App() {
   } = useOpticalState('fermat_stationary_deformation');
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0F172A]">
+    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0F172A] lg:flex-row">
       <TopNav
         activeChapterId={activeChapter.id}
+        activeLemmaId={activeLemmaId}
         onSelectChapter={selectChapter}
+        onSelectLemma={selectLemma}
         onResetOptics={resetOptics}
       />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-8 sm:px-6 sm:pt-8">
-        {/* Focused Single-Concept Page Header */}
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div className="flex flex-col gap-1.5">
-            <div className="text-xs font-medium text-slate-500">
-              <span>{activeChapter.title}</span>
-              <span className="mx-2 text-slate-300" aria-hidden="true">
-                ·
-              </span>
-              <span className="font-mono tabular-nums">
-                Concept {String(activeLemma.index).padStart(2, '0')} of {ORDERED_LEMMA_IDS.length}
-              </span>
-            </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-8 sm:px-6 sm:pt-8 lg:px-8">
+          {/* Focused Single-Concept Page Header */}
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div className="flex flex-col gap-1.5">
+              <div className="text-xs font-medium text-slate-500">
+                <span>{activeChapter.title}</span>
+                <span className="mx-2 text-slate-300" aria-hidden="true">
+                  ·
+                </span>
+                <span className="font-mono tabular-nums">
+                  Concept {String(activeLemma.index).padStart(2, '0')} of {ORDERED_LEMMA_IDS.length}
+                </span>
+              </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
               {activeLemma.title}
             </h1>
@@ -100,6 +103,7 @@ export default function App() {
       </main>
 
       <AppFooter activeLemmaId={activeLemmaId} onSelectLemma={selectLemma} />
+      </div>
     </div>
   );
 }

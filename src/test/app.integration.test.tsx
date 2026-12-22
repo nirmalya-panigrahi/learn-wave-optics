@@ -35,7 +35,7 @@ describe('Optica integration flows', () => {
     expect(foldKappa.value).toBe('0.92');
 
     // Reset Optics restores default shared geometry (0.45)
-    await user.click(screen.getByRole('button', {name: /Reset Optics/i}));
+    await user.click(screen.getAllByRole('button', {name: /Reset Optics/i})[0]);
     expect(foldKappa.value).toBe('0.45');
   });
 
