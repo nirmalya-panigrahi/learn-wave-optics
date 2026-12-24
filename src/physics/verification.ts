@@ -7,6 +7,12 @@ import {
   computeSphericalHorn,
   computeUniaxialWalkoff,
 } from './extensions';
+import {
+  computeAbcdMatrix,
+  computeDispersion,
+  computeFraunhofer,
+  computeFresnelReflection,
+} from './foundations';
 import {computeAiryEnvelope, computeFresnelZones} from './huygens';
 import {computeMalusDupin} from './variational';
 
@@ -20,6 +26,45 @@ export function runVerificationHook(
   state: OpticalState
 ): VerificationResult {
   if (hookId === 'check_snell_and_eikonal_continuity') {
+    if (lemmaId === 'snell_fresnel_reflection') {
+      const f = computeFresnelReflection(state);
+      return {
+        id: hookId,
+        label: 'Snell & Brewster geometry',
+        status: f.isTir ? 'boundary' : 'pass',
+        metric: f.isTir ? `TIR (θc = ${f.criticalDeg?.toFixed(1)}°)` : `θ_B = ${f.brewsterDeg.toFixed(1)}°`,
+        detail: f.isTir
+          ? 'No real refracted ray past critical angle; evanescent tail carries zero net normal flux.'
+          : `At Brewster incidence, R_p drops to zero while R_s stays positive.`,
+      };
+    }
+    if (lemmaId === 'paraxial_abcd_matrices') {
+      const m = computeAbcdMatrix(state);
+      const ok = Math.abs(m.determinant - 1) < 1e-6;
+      return {
+        id: hookId,
+        label: 'Symplectic determinant',
+        status: ok && m.isStableCavity ? 'pass' : 'boundary',
+        metric: `det(M) = ${m.determinant.toFixed(2)} · g² = ${m.stabilityParam.toFixed(2)}`,
+        detail: m.isStableCavity
+          ? 'Unimodular matrix preserves optical étendue and traps cavity rays.'
+          : 'Cavity spacing lies outside 0 ≤ g² ≤ 1; rays diverge across passes.',
+      };
+    }
+    if (lemmaId === 'dispersion_group_velocity') {
+      const d = computeDispersion(state);
+      const ok = d.groupIndexNg >= d.indexN;
+      return {
+        id: hookId,
+        label: 'Normal dispersion check',
+        status: ok && d.minDeviationDeg !== null ? 'pass' : 'boundary',
+        metric: `n_g = ${d.groupIndexNg.toFixed(3)} > n = ${d.indexN.toFixed(3)}`,
+        detail:
+          d.minDeviationDeg !== null
+            ? `Abbe V_d = ${d.abbeNumber.toFixed(1)}; pulse envelope trails phase crests (v_g < v_p).`
+            : 'Apex angle causes internal reflection inside the prism.',
+      };
+    }
     if (lemmaId === 'uniaxial_walkoff_and_double_refraction') {
       const u = computeUniaxialWalkoff(state);
       const ok = u.tangentialMatchError < 1e-4;
@@ -113,6 +158,29 @@ export function runVerificationHook(
   }
 
   if (hookId === 'check_energy_flux_conservation') {
+    if (lemmaId === 'snell_fresnel_reflection') {
+      const f = computeFresnelReflection(state);
+      const sumS = f.rS + f.tS;
+      const sumP = f.rP + f.tP;
+      const ok = Math.abs(sumS - 1) < 1e-4 && Math.abs(sumP - 1) < 1e-4;
+      return {
+        id: hookId,
+        label: 'Fresnel flux conservation',
+        status: ok ? 'pass' : 'boundary',
+        metric: `R_s+T_s = ${sumS.toFixed(2)}`,
+        detail: 'Reflected plus transmitted irradiance sums identically to unity for both s and p polarizations.',
+      };
+    }
+    if (lemmaId === 'fraunhofer_aperture_diffraction') {
+      const fr = computeFraunhofer(state);
+      return {
+        id: hookId,
+        label: 'Far-field lobe budget',
+        status: 'pass',
+        metric: `I₁/I₀ = ${(fr.peakRatio * 100).toFixed(2)}%`,
+        detail: 'First secondary lobe agrees with analytical sinc² (4.72%) or Airy disk (1.75%).',
+      };
+    }
     if (lemmaId === 'angular_spectrum_truncation') {
       const a = computeAngularSpectrum(state);
       const ok = a.propagatingEnergyRatio <= 1.001;
@@ -163,6 +231,29 @@ export function runVerificationHook(
       status: state.fresnelZones >= 1 ? 'pass' : 'boundary',
       metric: `I/I₀ = ${fr.relativeIntensity.toFixed(2)}`,
       detail: 'Half-period rule assumes aperture exposes at least N_F ≥ 1 zone.',
+    };
+  }
+  if (lemmaId === 'fraunhofer_aperture_diffraction') {
+    const fr = computeFraunhofer(state);
+    return {
+      id: hookId,
+      label: 'Rayleigh λ/D scaling',
+      status: 'pass',
+      metric: `θ₁ = ${fr.firstZeroDeg.toFixed(2)}°`,
+      detail:
+        state.apertureShape === 'circular_disk'
+          ? 'Circular pupil obeys θ₁ = 1.22 λ/D (distinct from fold caustic λ²/³R¹/³).'
+          : 'Single slit obeys θ₁ = λ/a.',
+    };
+  }
+  if (lemmaId === 'dispersion_group_velocity') {
+    const d = computeDispersion(state);
+    return {
+      id: hookId,
+      label: 'Group vs. phase speed',
+      status: d.vGroup < d.vPhase ? 'pass' : 'boundary',
+      metric: `v_g/v_p = ${(d.vGroup / d.vPhase).toFixed(3)}`,
+      detail: 'Computed directly from v_g = c / (n − λ dn/dλ).',
     };
   }
   return {

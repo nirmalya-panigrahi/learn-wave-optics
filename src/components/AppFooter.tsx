@@ -5,9 +5,10 @@ import type {LemmaId} from '../types/optics';
 interface AppFooterProps {
   activeLemmaId: LemmaId;
   onSelectLemma: (id: LemmaId) => void;
+  onSelectOverview?: () => void;
 }
 
-export function AppFooter({activeLemmaId, onSelectLemma}: AppFooterProps) {
+export function AppFooter({activeLemmaId, onSelectLemma, onSelectOverview}: AppFooterProps) {
   const idx = ORDERED_LEMMA_IDS.indexOf(activeLemmaId);
   const prevId = idx > 0 ? ORDERED_LEMMA_IDS[idx - 1] : null;
   const nextId = idx >= 0 && idx < ORDERED_LEMMA_IDS.length - 1 ? ORDERED_LEMMA_IDS[idx + 1] : null;
@@ -30,6 +31,18 @@ export function AppFooter({activeLemmaId, onSelectLemma}: AppFooterProps) {
                 <span className="text-xs text-slate-400">Previous · </span>
                 <span className="font-medium text-slate-800">{LEMMAS[prevId].shortTab}</span>
               </span>
+            </button>
+          ) : onSelectOverview ? (
+            <button
+              type="button"
+              onClick={() => {
+                onSelectOverview();
+                window.scrollTo({top: 0, behavior: 'smooth'});
+              }}
+              className="group inline-flex min-h-[40px] items-center gap-2 text-left text-sm text-slate-600 transition-colors hover:text-slate-900 cursor-pointer"
+            >
+              <ArrowLeft className="h-4 w-4 shrink-0 transition-transform group-hover:-translate-x-0.5" />
+              <span className="font-medium text-slate-800">Overview</span>
             </button>
           ) : (
             <span className="text-xs text-slate-400">Start of syllabus</span>

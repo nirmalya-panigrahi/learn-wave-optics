@@ -1,11 +1,27 @@
 import type {ChapterContent, LemmaContent, LemmaId} from '../types/optics';
 import {NEW_LEMMAS} from './curriculumExtensions';
+import {FOUNDATION_LEMMAS} from './curriculumFoundations';
 
 export const CHAPTERS: ChapterContent[] = [
+  {
+    id: 'ray_and_paraxial_basics',
+    navLabel: 'Ray Basics',
+    title: 'Ray Optics, Fresnel Reflection & Paraxial Systems',
+    overviewGoal:
+      'Establish how light bends and splits at planar boundaries, then linearize refraction into 2×2 ABCD matrices for lenses and resonators.',
+    keyRelationLatex: 'n_1\\sin\\theta_i = n_2\\sin\\theta_t, \\quad AD - BC = n_1/n_2',
+    lemmas: [
+      'snell_fresnel_reflection',
+      'paraxial_abcd_matrices',
+    ],
+  },
   {
     id: 'variational_foundations',
     navLabel: 'Variational',
     title: 'Variational Foundations and Wavefront Geometry',
+    overviewGoal:
+      'Generalize rays from Snell’s law to Fermat stationary paths, normal wavefront congruences, GRIN ducts, and focal Gouy phase jumps.',
+    keyRelationLatex: '\\delta\\!\\int n\\,\\mathrm{d}s = 0, \\quad \\nabla S = n\\hat{\\mathbf{t}}',
     lemmas: [
       'fermat_stationary_deformation',
       'malus_dupin_orthogonality',
@@ -17,9 +33,13 @@ export const CHAPTERS: ChapterContent[] = [
     id: 'huygens_and_diffraction_envelopes',
     navLabel: 'Huygens',
     title: 'Huygens Envelopes and Diffraction Limits',
+    overviewGoal:
+      'Transition from geometric rays to interfering waves via Huygens wavelets, Fresnel half-period zones, Fraunhofer apertures, Airy caustics, and angular spectra.',
+    keyRelationLatex: 'E(x,z) = \\int \\tilde{E}(k_x) e^{i(k_x x + k_z z)}\\,\\mathrm{d}k_x',
     lemmas: [
       'huygens_envelope_construction',
       'fresnel_zones_and_phasors',
+      'fraunhofer_aperture_diffraction',
       'airy_diffraction_envelopes',
       'angular_spectrum_truncation',
     ],
@@ -28,6 +48,9 @@ export const CHAPTERS: ChapterContent[] = [
     id: 'caustics_and_catastrophe_geometry',
     navLabel: 'Caustics',
     title: 'Caustics and Catastrophe Singularities',
+    overviewGoal:
+      'Analyze bright envelopes where ray maps turn singular: fold (A₂) Jacobians, cusp (A₃) unfolding, reflector evolutes, and Descartes rainbow orders.',
+    keyRelationLatex: 'J(u,s) = \\det\\frac{\\partial(x,y)}{\\partial(u,s)} = 0',
     lemmas: [
       'caustic_fold_singularity',
       'caustic_cusp_singularity',
@@ -39,6 +62,9 @@ export const CHAPTERS: ChapterContent[] = [
     id: 'aberration_surfaces_and_ray_bundles',
     navLabel: 'Aberrations',
     title: 'Aberration Surfaces and Ray Bundles',
+    overviewGoal:
+      'Connect exit-pupil phase errors W(ρ,θ) directly to transverse spot diagrams, astigmatic focal lines, the 60° coma wedge, and spherical caustic horns.',
+    keyRelationLatex: '\\delta\\mathbf{r} = \\tfrac{R}{n}\\nabla_p W(\\rho,\\theta)',
     lemmas: [
       'seidel_wavefront_surfaces',
       'astigmatism_and_coma_bundles',
@@ -48,8 +74,14 @@ export const CHAPTERS: ChapterContent[] = [
   {
     id: 'anisotropic_and_grin_media',
     navLabel: 'Anisotropic',
-    title: 'Anisotropic Media and Wavefront-Ray Splitting',
-    lemmas: ['uniaxial_walkoff_and_double_refraction'],
+    title: 'Anisotropic Crystals & Chromatic Dispersion',
+    overviewGoal:
+      'Lift isotropy and single-frequency assumptions to track birefringent walk-off in uniaxial crystals, Cauchy dispersion, group velocity, and prism spectra.',
+    keyRelationLatex: 'n_g = n - \\lambda\\,\\frac{\\mathrm{d}n}{\\mathrm{d}\\lambda}, \\quad \\mathbf{S} \\perp \\text{index surface}',
+    lemmas: [
+      'uniaxial_walkoff_and_double_refraction',
+      'dispersion_group_velocity',
+    ],
   },
 ];
 
@@ -69,7 +101,7 @@ const BASE_LEMMAS: Record<
   fermat_stationary_deformation: {
     id: 'fermat_stationary_deformation',
     chapterId: 'variational_foundations',
-    index: 1,
+    index: 3,
     shortTab: 'Fermat Paths',
     title: 'Fermat Stationary-Path Deformation',
     subtitle: 'First variation, second-variation curvature, and focal conjugate points',
@@ -204,7 +236,7 @@ const BASE_LEMMAS: Record<
   malus_dupin_orthogonality: {
     id: 'malus_dupin_orthogonality',
     chapterId: 'variational_foundations',
-    index: 2,
+    index: 4,
     shortTab: 'Malus-Dupin',
     title: 'Malus-Dupin Wavefront Orthogonality',
     subtitle: 'Normal congruences remain orthogonal to equiphase sheets after refraction',
@@ -329,7 +361,7 @@ const BASE_LEMMAS: Record<
   huygens_envelope_construction: {
     id: 'huygens_envelope_construction',
     chapterId: 'huygens_and_diffraction_envelopes',
-    index: 5,
+    index: 7,
     shortTab: 'Huygens Envelopes',
     title: 'Huygens Secondary-Wavelet Envelopes',
     subtitle: 'Advancing wavefronts as the tangent envelope of spherical wavelets',
@@ -445,7 +477,7 @@ const BASE_LEMMAS: Record<
   fresnel_zones_and_phasors: {
     id: 'fresnel_zones_and_phasors',
     chapterId: 'huygens_and_diffraction_envelopes',
-    index: 6,
+    index: 8,
     shortTab: 'Fresnel & Cornu',
     title: 'Fresnel Half-Period Zones & Cornu Spiral',
     subtitle: 'Alternating phasor folding, Arago-Poisson spot, and zone-plate gain',
@@ -559,7 +591,7 @@ const BASE_LEMMAS: Record<
   airy_diffraction_envelopes: {
     id: 'airy_diffraction_envelopes',
     chapterId: 'huygens_and_diffraction_envelopes',
-    index: 7,
+    index: 10,
     shortTab: 'Airy Scaling',
     title: 'Airy Diffraction Envelopes at a Fold',
     subtitle: 'Why caustic brightness stays finite and scales with k^(2/3)',
@@ -661,7 +693,7 @@ const BASE_LEMMAS: Record<
   caustic_fold_singularity: {
     id: 'caustic_fold_singularity',
     chapterId: 'caustics_and_catastrophe_geometry',
-    index: 9,
+    index: 12,
     shortTab: 'Fold (A₂)',
     title: 'Fold Caustics and Jacobian Degeneracy',
     subtitle: 'Where the ray-map determinant vanishes and ray branches coalesce',
@@ -782,7 +814,7 @@ const BASE_LEMMAS: Record<
   caustic_cusp_singularity: {
     id: 'caustic_cusp_singularity',
     chapterId: 'caustics_and_catastrophe_geometry',
-    index: 10,
+    index: 13,
     shortTab: 'Cusp (A₃)',
     title: 'Cusp Caustics and Branch Multiplicity',
     subtitle: 'Quartic unfolding potential, three-to-one ray jumps, and control space',
@@ -895,7 +927,7 @@ const BASE_LEMMAS: Record<
   evolute_caustic_duality: {
     id: 'evolute_caustic_duality',
     chapterId: 'caustics_and_catastrophe_geometry',
-    index: 11,
+    index: 14,
     shortTab: 'Evolute Duality',
     title: 'Evolute-Involute Duality',
     subtitle: 'Normal-incidence caustics equal the evolute of the reflecting curve',
@@ -1004,7 +1036,7 @@ const BASE_LEMMAS: Record<
   seidel_wavefront_surfaces: {
     id: 'seidel_wavefront_surfaces',
     chapterId: 'aberration_surfaces_and_ray_bundles',
-    index: 13,
+    index: 16,
     shortTab: 'Seidel Map',
     title: 'Seidel Wavefront Aberration Surfaces',
     subtitle: 'Exit-pupil phase deviation W(ρ, θ) and the ray-aberration gradient law',
@@ -1135,7 +1167,7 @@ const BASE_LEMMAS: Record<
   astigmatism_and_coma_bundles: {
     id: 'astigmatism_and_coma_bundles',
     chapterId: 'aberration_surfaces_and_ray_bundles',
-    index: 14,
+    index: 17,
     shortTab: 'Astigmatism & Coma',
     title: 'Astigmatic Focal Lines & Comatic Cone',
     subtitle: 'Tangential vs. sagittal foci and the exact 60° full comatic wedge',
@@ -1255,6 +1287,7 @@ const BASE_LEMMAS: Record<
 };
 
 export const LEMMAS: Record<LemmaId, LemmaContent> = {
+  ...FOUNDATION_LEMMAS,
   ...BASE_LEMMAS,
   ...NEW_LEMMAS,
 };

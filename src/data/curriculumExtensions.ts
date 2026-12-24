@@ -12,7 +12,7 @@ export const NEW_LEMMAS: Record<
   eikonal_and_luneburg_trajectories: {
     id: 'eikonal_and_luneburg_trajectories',
     chapterId: 'variational_foundations',
-    index: 3,
+    index: 5,
     shortTab: 'GRIN Ducts',
     title: 'Eikonal Transport and Gradient-Index Ducts',
     subtitle: 'Curved rays in inhomogeneous media, Bouguer invariant, and exact radial lenses',
@@ -124,7 +124,7 @@ export const NEW_LEMMAS: Record<
   gouy_phase_and_conjugate_jumps: {
     id: 'gouy_phase_and_conjugate_jumps',
     chapterId: 'variational_foundations',
-    index: 4,
+    index: 6,
     shortTab: 'Gouy Phase',
     title: 'Gouy Phase Across Focal Conjugates',
     subtitle: 'Geometric phase anomaly of −π/2 per focal dimension crossed',
@@ -184,7 +184,7 @@ export const NEW_LEMMAS: Record<
       {
         title: 'Astigmatic splitting preserves total jump',
         detail: 'Separating the two foci yields two distinct $-\\pi/2$ steps whose total remains $-\\pi$.',
-        formulaLatex: '\\Phi_G = -\\arctan\\!\\frac{z - z_T}{z_R} - \\arctan\\!\\frac{z - z_S}{z_R}',
+        formulaLatex: '\\Phi_G = -\\tfrac{1}{2}\\arctan\\!\\frac{z - z_T}{z_R} - \\tfrac{1}{2}\\arctan\\!\\frac{z - z_S}{z_R}',
       },
     ],
     derivationSteps: [
@@ -235,7 +235,7 @@ export const NEW_LEMMAS: Record<
   angular_spectrum_truncation: {
     id: 'angular_spectrum_truncation',
     chapterId: 'huygens_and_diffraction_envelopes',
-    index: 8,
+    index: 11,
     shortTab: 'Angular Spectrum',
     title: 'Angular Spectrum & Evanescent Cutoff',
     subtitle: 'Propagating plane waves (|k⊥| < k), decaying tails (|k⊥| > k), and truncation ringing',
@@ -345,7 +345,7 @@ export const NEW_LEMMAS: Record<
   rainbow_descartes_and_order_caustics: {
     id: 'rainbow_descartes_and_order_caustics',
     chapterId: 'caustics_and_catastrophe_geometry',
-    index: 12,
+    index: 15,
     shortTab: 'Rainbow Orders',
     title: 'Higher-Order Rainbow Caustics',
     subtitle: 'Descartes maximum-deflection fold angles for p − 1 internal reflections',
@@ -458,7 +458,7 @@ export const NEW_LEMMAS: Record<
   spherical_aberration_caustic_horn: {
     id: 'spherical_aberration_caustic_horn',
     chapterId: 'aberration_surfaces_and_ray_bundles',
-    index: 15,
+    index: 18,
     shortTab: 'Spherical Horn',
     title: 'Spherical Aberration Caustic Horn',
     subtitle: 'Longitudinal ρ² shift, transverse ρ³ blur, and marginal focus apex',
@@ -562,7 +562,7 @@ export const NEW_LEMMAS: Record<
   uniaxial_walkoff_and_double_refraction: {
     id: 'uniaxial_walkoff_and_double_refraction',
     chapterId: 'anisotropic_and_grin_media',
-    index: 16,
+    index: 19,
     shortTab: 'Uniaxial Walk-Off',
     title: 'Uniaxial Double Refraction & Walk-Off',
     subtitle: 'Ordinary spherical vs. extraordinary ellipsoidal index surfaces and Poynting normal',

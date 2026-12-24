@@ -1,5 +1,7 @@
+import {OLYMPIAD_PROBLEMS} from '../data/olympiadProblems';
 import type {LemmaContent, OpticalState} from '../types/optics';
 import {MathTex, RichMathText} from './MathTex';
+import {OlympiadSection} from './OlympiadSection';
 
 interface ConceptGuideProps {
   lemma: LemmaContent;
@@ -139,6 +141,9 @@ export function ConceptGuide({lemma, onApplyPatch}: ConceptGuideProps) {
           </ul>
         </div>
       </div>
+
+      {/* Olympiad Practice Problems */}
+      <OlympiadSection problems={OLYMPIAD_PROBLEMS[lemma.id] ?? []} />
     </section>
   );
 }

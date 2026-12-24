@@ -150,15 +150,15 @@ export function computeGouyPhase(state: OpticalState): GouyResult {
 
   const evalAt = (z: number) => {
     if (state.focusDimensionality === 'line_focus_1d') {
-      const p1 = -Math.atan(z / zR);
+      const p1 = -0.5 * Math.atan(z / zR);
       return {phi1: p1, phi2: 0, phiTotal: p1};
     }
     if (state.focusDimensionality === 'point_focus_2d') {
-      const p = -Math.atan(z / zR);
+      const p = -0.5 * Math.atan(z / zR);
       return {phi1: p, phi2: p, phiTotal: 2 * p};
     }
-    const p1 = -Math.atan((z + split * 0.5) / zR);
-    const p2 = -Math.atan((z - split * 0.5) / zR);
+    const p1 = -0.5 * Math.atan((z + split * 0.5) / zR);
+    const p2 = -0.5 * Math.atan((z - split * 0.5) / zR);
     return {phi1: p1, phi2: p2, phiTotal: p1 + p2};
   };
 

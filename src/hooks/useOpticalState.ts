@@ -1,6 +1,6 @@
 import {useCallback, useState} from 'react';
 import {CHAPTERS, LEMMAS} from '../data/curriculum';
-import type {ChapterId, LemmaId, OpticalState, OverlayVisibility} from '../types/optics';
+import type {ChapterId, LemmaId, OpticalState, OverlayVisibility, PageView} from '../types/optics';
 
 export const DEFAULT_OPTICAL_STATE: OpticalState = {
   probeU: 0.25,
@@ -17,6 +17,8 @@ export const DEFAULT_OPTICAL_STATE: OpticalState = {
   wavenumberScale: 6.0,
   dispersionSlope: -0.06,
   pathPerturbation: 0.42,
+  focalLengthF: 1.0,
+  cavitySpacingL: 2.0,
   grinProfileFamily: 'luneburg_lens',
   launchImpactParameter: 0.65,
   focusDimensionality: 'point_focus_2d',
@@ -25,6 +27,8 @@ export const DEFAULT_OPTICAL_STATE: OpticalState = {
   obliquityWeighted: true,
   fresnelZones: 4.5,
   obstructionMode: 'open',
+  slitWidthMm: 0.2,
+  apertureShape: 'circular_disk',
   foldCurvatureR: 1.2,
   cutoffFrequencyRatio: 1.15,
   propagationDistanceZ: 0.8,
@@ -40,21 +44,33 @@ export const DEFAULT_OPTICAL_STATE: OpticalState = {
   stopPositionZ: 0.0,
   opticAxisAngleDeg: 38,
   birefringenceDeltaN: -0.17,
-  overlays: {...LEMMAS.fermat_stationary_deformation.defaultOverlays},
+  prismApexDeg: 60,
+  overlays: {...LEMMAS.snell_fresnel_reflection.defaultOverlays},
 };
 
-export function useOpticalState(initialLemma: LemmaId = 'fermat_stationary_deformation') {
-  const [activeLemmaId, setActiveLemmaId] = useState<LemmaId>(initialLemma);
+export function useOpticalState(initialView: PageView = 'overview') {
+  const [pageView, setPageView] = useState<PageView>(initialView);
+  const [activeLemmaId, setActiveLemmaId] = useState<LemmaId>(
+    initialView === 'overview' ? 'snell_fresnel_reflection' : initialView
+  );
   const [state, setState] = useState<OpticalState>({
     ...DEFAULT_OPTICAL_STATE,
-    overlays: {...LEMMAS[initialLemma].defaultOverlays},
+    overlays: {
+      ...LEMMAS[initialView === 'overview' ? 'snell_fresnel_reflection' : initialView]
+        .defaultOverlays,
+    },
   });
 
   const activeLemma = LEMMAS[activeLemmaId];
   const activeChapter = CHAPTERS.find((c) => c.id === activeLemma.chapterId) ?? CHAPTERS[0];
 
+  const selectOverview = useCallback(() => {
+    setPageView('overview');
+  }, []);
+
   const selectLemma = useCallback((lemmaId: LemmaId) => {
     setActiveLemmaId(lemmaId);
+    setPageView(lemmaId);
     setState((prev) => ({
       ...prev,
       overlays: {...LEMMAS[lemmaId].defaultOverlays},
@@ -107,9 +123,11 @@ export function useOpticalState(initialLemma: LemmaId = 'fermat_stationary_defor
 
   return {
     state,
+    pageView,
     activeLemmaId,
     activeLemma,
     activeChapter,
+    selectOverview,
     selectLemma,
     selectChapter,
     updateParam,

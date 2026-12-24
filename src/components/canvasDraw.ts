@@ -17,9 +17,13 @@ import {computeFermatAnalysis, computeMalusDupin} from '../physics/variational';
 import type {LemmaId, OpticalState, Point2D} from '../types/optics';
 import {
   drawAngularSpectrum,
+  drawDispersion,
+  drawFraunhofer,
   drawGouy,
   drawGrin,
+  drawParaxialAbcd,
   drawRainbow,
+  drawSnellFresnel,
   drawSphericalHorn,
   drawUniaxial,
 } from './canvasDrawExtensions';
@@ -98,6 +102,14 @@ export function getLemmaBounds(lemmaId: LemmaId): [number, number, number, numbe
       return [-0.2, 2.05, -1.15, 1.15];
     case 'uniaxial_walkoff_and_double_refraction':
       return [-1.35, 1.35, -1.15, 1.35];
+    case 'snell_fresnel_reflection':
+      return [-1.45, 1.45, -1.25, 1.25];
+    case 'paraxial_abcd_matrices':
+      return [-1.95, 2.25, -1.2, 1.2];
+    case 'fraunhofer_aperture_diffraction':
+      return [-1.15, 1.15, -1.05, 1.05];
+    case 'dispersion_group_velocity':
+      return [-1.75, 1.75, -1.05, 1.05];
   }
 }
 
@@ -845,6 +857,18 @@ export function renderOpticalCanvas(
       break;
     case 'uniaxial_walkoff_and_double_refraction':
       drawUniaxial(ctx, vp, state);
+      break;
+    case 'snell_fresnel_reflection':
+      drawSnellFresnel(ctx, vp, state);
+      break;
+    case 'paraxial_abcd_matrices':
+      drawParaxialAbcd(ctx, vp, state);
+      break;
+    case 'fraunhofer_aperture_diffraction':
+      drawFraunhofer(ctx, vp, state);
+      break;
+    case 'dispersion_group_velocity':
+      drawDispersion(ctx, vp, state);
       break;
   }
 

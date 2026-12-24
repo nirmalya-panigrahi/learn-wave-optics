@@ -6,7 +6,13 @@ import {
   computeSphericalHorn,
   computeUniaxialWalkoff,
 } from '../physics/extensions';
-import {branchColor, clamp, PI} from '../physics/math';
+import {
+  computeAbcdMatrix,
+  computeDispersion,
+  computeFraunhofer,
+  computeFresnelReflection,
+} from '../physics/foundations';
+import {branchColor, clamp, degToRad, PI} from '../physics/math';
 import type {OpticalState, Point2D} from '../types/optics';
 import type {CanvasViewport} from './canvasDraw';
 
@@ -320,6 +326,277 @@ export function drawUniaxial(ctx: CanvasRenderingContext2D, vp: CanvasViewport, 
   label(
     ctx,
     `Walk-off δ = ${res.walkoffAngleDeg.toFixed(1)}° · nₒ=${res.nO.toFixed(2)}, nₑ=${res.nE.toFixed(2)}`,
+    16,
+    vp.height - 18,
+    '#0F172A'
+  );
+}
+
+export function drawSnellFresnel(ctx: CanvasRenderingContext2D, vp: CanvasViewport, state: OpticalState) {
+  const res = computeFresnelReflection(state);
+  const iy = vp.toY(0);
+
+  // Medium 2 occupies bottom half (y < 0 in math coords)
+  ctx.fillStyle = state.indexRatio >= 1 ? 'rgba(3, 105, 161, 0.065)' : 'rgba(180, 83, 9, 0.05)';
+  ctx.fillRect(0, iy, vp.width, vp.height - iy);
+
+  // Planar interface y = 0 and surface normal x = 0
+  line(ctx, vp, [{x: vp.xMin, y: 0}, {x: vp.xMax, y: 0}], '#0F172A', 2.4);
+  line(ctx, vp, [{x: 0, y: -1.25}, {x: 0, y: 1.25}], 'rgba(15, 23, 42, 0.25)', 1.2, true);
+
+  label(ctx, 'n₁ = 1.00', 18, 26, '#475569');
+  label(ctx, `n₂ = ${state.indexRatio.toFixed(2)}`, 18, vp.height - 46, '#0369A1');
+
+  const thI = degToRad(res.thetaIDeg);
+  const rayLen = 1.25;
+  const incStart: Point2D = {x: -rayLen * Math.sin(thI), y: rayLen * Math.cos(thI)};
+  const refEnd: Point2D = {x: rayLen * Math.sin(thI), y: rayLen * Math.cos(thI)};
+
+  // Incident ray
+  line(ctx, vp, [incStart, {x: 0, y: 0}], '#0F172A', 2.4);
+
+  // Optional incident wavefront ticks
+  if (state.overlays.wavefronts) {
+    const wx = Math.cos(thI) * 0.16;
+    const wy = Math.sin(thI) * 0.16;
+    for (const d of [0.35, 0.65, 0.95]) {
+      const px = -d * Math.sin(thI);
+      const py = d * Math.cos(thI);
+      line(ctx, vp, [{x: px - wx, y: py - wy}, {x: px + wx, y: py + wy}], 'rgba(15, 118, 110, 0.5)', 1.4);
+    }
+  }
+
+  // Reflected ray: alpha reflects average reflectance (stronger line for higher R)
+  const rAvg = 0.5 * (res.rS + res.rP);
+  const refColor = res.isTir ? '#B45309' : `rgba(194, 65, 12, ${clamp(0.28 + rAvg * 0.72, 0.28, 1)})`;
+  line(ctx, vp, [{x: 0, y: 0}, refEnd], refColor, res.isTir ? 2.8 : 1.4 + rAvg * 1.8);
+  label(
+    ctx,
+    res.isTir ? 'TIR (100%)' : `R_s=${(res.rS * 100).toFixed(0)}% · R_p=${(res.rP * 100).toFixed(0)}%`,
+    vp.toX(refEnd.x * 0.68) + 8,
+    vp.toY(refEnd.y * 0.68),
+    res.isTir ? '#B45309' : '#C2410C'
+  );
+
+  // Brewster angle guide marker
+  const thB = degToRad(res.brewsterDeg);
+  if (thB > 0.05 && thB < PI / 2 - 0.05) {
+    const bEnd: Point2D = {x: 0.95 * Math.sin(thB), y: 0.95 * Math.cos(thB)};
+    line(ctx, vp, [{x: 0, y: 0}, bEnd], 'rgba(15, 118, 110, 0.35)', 1.1, true);
+    label(ctx, `θ_B ${res.brewsterDeg.toFixed(1)}°`, vp.toX(bEnd.x), vp.toY(bEnd.y) - 10, '#0F766E', 'center');
+  }
+
+  // Transmitted ray or evanescent decay marker
+  if (!res.isTir && res.thetaTDeg !== null) {
+    const thT = degToRad(res.thetaTDeg);
+    const tEnd: Point2D = {x: rayLen * Math.sin(thT), y: -rayLen * Math.cos(thT)};
+    line(ctx, vp, [{x: 0, y: 0}, tEnd], '#0369A1', 2.4);
+    label(ctx, `θₜ = ${res.thetaTDeg.toFixed(1)}°`, vp.toX(tEnd.x * 0.65) + 8, vp.toY(tEnd.y * 0.65), '#0369A1');
+
+    if (state.overlays.wavefronts) {
+      const wx = Math.cos(thT) * 0.16;
+      const wy = Math.sin(thT) * 0.16;
+      for (const d of [0.35, 0.65, 0.95]) {
+        const px = d * Math.sin(thT);
+        const py = -d * Math.cos(thT);
+        line(ctx, vp, [{x: px - wx, y: py - wy}, {x: px + wx, y: py + wy}], 'rgba(3, 105, 161, 0.45)', 1.3);
+      }
+    }
+  } else {
+    // Evanescent skin wave beneath interface
+    const evPts: Point2D[] = [];
+    for (let i = 0; i <= 48; i++) {
+      const x = -0.2 + (i / 48) * 1.4;
+      evPts.push({x, y: -0.14 * Math.exp(-Math.max(0, x) * 1.8) * (0.5 + 0.5 * Math.cos(x * 14))});
+    }
+    line(ctx, vp, evPts, 'rgba(3, 105, 161, 0.45)', 1.6, true);
+    label(ctx, 'Evanescent tail', vp.toX(0.55), vp.toY(-0.22), '#475569', 'center');
+  }
+
+  label(
+    ctx,
+    res.isTir
+      ? `TIR active (θ_c = ${res.criticalDeg?.toFixed(1)}°) · φ_s = ${res.tirPhaseShiftSDeg.toFixed(0)}°, φ_p = ${res.tirPhaseShiftPDeg.toFixed(0)}°`
+      : `θᵢ = ${res.thetaIDeg.toFixed(0)}° · θ_B = ${res.brewsterDeg.toFixed(1)}° · n₁sinθ₁ = n₂sinθ₂`,
+    16,
+    vp.height - 18,
+    '#0F172A'
+  );
+}
+
+export function drawParaxialAbcd(ctx: CanvasRenderingContext2D, vp: CanvasViewport, state: OpticalState) {
+  const res = computeAbcdMatrix(state);
+
+  // Optical axis
+  line(ctx, vp, [{x: vp.xMin, y: 0}, {x: vp.xMax, y: 0}], 'rgba(15, 23, 42, 0.2)', 1.1, true);
+
+  // Thin lens at x = 0 with double-arrow tips
+  const lensH = 1.05;
+  line(ctx, vp, [{x: 0, y: -lensH}, {x: 0, y: lensH}], '#0F172A', 2.8);
+  line(ctx, vp, [{x: -0.07, y: lensH - 0.1}, {x: 0, y: lensH}, {x: 0.07, y: lensH - 0.1}], '#0F172A', 2.2);
+  line(ctx, vp, [{x: -0.07, y: -lensH + 0.1}, {x: 0, y: -lensH}, {x: 0.07, y: -lensH + 0.1}], '#0F172A', 2.2);
+
+  // Focal point dots (-f, +f)
+  for (const [fx, lbl] of [[-res.f, 'F'], [res.f, "F'"]] as [number, string][]) {
+    if (fx > vp.xMin && fx < vp.xMax) {
+      ctx.beginPath();
+      ctx.arc(vp.toX(fx), vp.toY(0), 4, 0, 2 * PI);
+      ctx.fillStyle = '#0F766E';
+      ctx.fill();
+      label(ctx, lbl, vp.toX(fx), vp.toY(0) + 15, '#0F766E', 'center');
+    }
+  }
+
+  // Object arrow
+  const hObj = 0.55 * clamp(state.apertureRadius, 0.35, 1.0);
+  const xObj = -Math.min(1.65, res.sObj);
+  line(ctx, vp, [{x: xObj, y: 0}, {x: xObj, y: hObj}], '#0369A1', 2.8);
+  label(ctx, 'Object', vp.toX(xObj), vp.toY(hObj) - 12, '#0369A1', 'center');
+
+  // Principal rays
+  const rayColors = ['#0369A1', '#0F766E', '#C2410C'];
+  res.rayTraces.forEach((trace, idx) => {
+    line(ctx, vp, trace, rayColors[idx % rayColors.length], 1.7);
+  });
+
+  // Image arrow if real and inside viewport
+  if (res.sImg !== null && res.sImg > 0.05 && res.sImg < vp.xMax - 0.1) {
+    const hImg = clamp(-hObj * (res.sImg / res.sObj), -1.05, 1.05);
+    line(ctx, vp, [{x: res.sImg, y: 0}, {x: res.sImg, y: hImg}], '#C2410C', 2.8);
+    label(ctx, 'Image', vp.toX(res.sImg), vp.toY(hImg) + (hImg < 0 ? 14 : -12), '#C2410C', 'center');
+  }
+
+  label(
+    ctx,
+    `det(M) = ${res.determinant.toFixed(2)} · f = ${res.f.toFixed(2)} · g² = ${res.stabilityParam.toFixed(2)} (${res.isStableCavity ? 'stable' : 'unstable'})`,
+    16,
+    vp.height - 18,
+    res.isStableCavity ? '#0F766E' : '#C2410C'
+  );
+}
+
+export function drawFraunhofer(ctx: CanvasRenderingContext2D, vp: CanvasViewport, state: OpticalState) {
+  const res = computeFraunhofer(state);
+  const isCirc = state.apertureShape === 'circular_disk';
+
+  // Upper region: visual 2D intensity band / Airy disk preview
+  const cyBand = vp.height * 0.3;
+  const cxMid = vp.width * 0.5;
+  const maxTheta = res.profile[res.profile.length - 1]?.thetaDeg ?? 1;
+
+  if (isCirc) {
+    const maxR = Math.min(vp.width * 0.28, vp.height * 0.24);
+    for (let i = res.profile.length - 1; i >= Math.floor(res.profile.length / 2); i--) {
+      const p = res.profile[i];
+      const frac = Math.abs(p.thetaDeg) / maxTheta;
+      const r = frac * maxR;
+      const alpha = clamp(Math.pow(p.intensity, 0.55) * 0.92, 0.02, 0.95);
+      ctx.fillStyle = `rgba(3, 105, 161, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(cxMid, cyBand, Math.max(1.5, r), 0, 2 * PI);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.16)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cxMid, cyBand, maxR, 0, 2 * PI);
+    ctx.stroke();
+  } else {
+    const bandH = vp.height * 0.22;
+    for (let i = 0; i < res.profile.length - 1; i++) {
+      const p = res.profile[i];
+      const x1 = vp.toX(p.thetaDeg / maxTheta);
+      const x2 = vp.toX(res.profile[i + 1].thetaDeg / maxTheta);
+      const alpha = clamp(Math.pow(p.intensity, 0.58) * 0.92, 0.02, 0.95);
+      ctx.fillStyle = `rgba(3, 105, 161, ${alpha})`;
+      ctx.fillRect(x1, cyBand - bandH / 2, Math.max(1.5, x2 - x1), bandH);
+    }
+  }
+
+  // Lower region: normalized intensity curve I(θ)/I₀
+  const baseY = -0.92;
+  const heightScale = 0.72;
+  line(ctx, vp, [{x: -1, y: baseY}, {x: 1, y: baseY}], 'rgba(15, 23, 42, 0.2)', 1.2);
+  line(
+    ctx,
+    vp,
+    res.profile.map((p) => ({x: p.thetaDeg / maxTheta, y: baseY + p.intensity * heightScale})),
+    '#0369A1',
+    2.4
+  );
+
+  // First zero markers (±θ₁)
+  const zFrac = clamp(res.firstZeroDeg / maxTheta, 0, 0.98);
+  for (const sgn of [-1, 1]) {
+    const zx = vp.toX(sgn * zFrac);
+    ctx.save();
+    ctx.strokeStyle = '#C2410C';
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(zx, vp.toY(baseY + heightScale));
+    ctx.lineTo(zx, vp.toY(baseY));
+    ctx.stroke();
+    ctx.restore();
+  }
+  label(ctx, `θ₁ = ${res.firstZeroDeg.toFixed(2)}°`, vp.toX(zFrac) + 6, vp.toY(baseY + 0.35), '#C2410C');
+
+  label(
+    ctx,
+    `${isCirc ? 'Circular Airy disk [2J₁(x)/x]² (1.22 λ/D)' : 'Single slit sinc² (λ/a)'} · 1st lobe = ${(res.peakRatio * 100).toFixed(2)}%`,
+    16,
+    vp.height - 18,
+    '#0F172A'
+  );
+}
+
+export function drawDispersion(ctx: CanvasRenderingContext2D, vp: CanvasViewport, state: OpticalState) {
+  const res = computeDispersion(state);
+  const apexRad = degToRad(clamp(state.prismApexDeg, 20, 75));
+  const h = 0.88;
+  const halfBase = h * Math.tan(apexRad / 2);
+
+  // Equilateral/isosceles glass prism centered horizontally
+  const top: Point2D = {x: 0, y: 0.72};
+  const left: Point2D = {x: -halfBase, y: 0.72 - h * 1.45};
+  const right: Point2D = {x: halfBase, y: 0.72 - h * 1.45};
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(vp.toX(top.x), vp.toY(top.y));
+  ctx.lineTo(vp.toX(left.x), vp.toY(left.y));
+  ctx.lineTo(vp.toX(right.x), vp.toY(right.y));
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(3, 105, 161, 0.08)';
+  ctx.fill();
+  ctx.strokeStyle = '#0F172A';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  ctx.restore();
+
+  // Incoming white light beam striking left face
+  const hitL: Point2D = {x: -halfBase * 0.45, y: 0.06};
+  const incStart: Point2D = {x: -1.65, y: -0.28};
+  line(ctx, vp, [incStart, hitL], '#0F172A', 2.8);
+  label(ctx, 'White beam', vp.toX(-1.35), vp.toY(-0.08), '#334155');
+
+  // Spectral fan inside & exiting right face
+  res.prismAngles.forEach((s, idx) => {
+    const spread = (idx - 2) * 0.055;
+    const hitR: Point2D = {x: halfBase * 0.45, y: 0.06 - spread * 0.9 - 0.04};
+    const exitAng = degToRad(s.devDeg) * 0.68 + 0.14;
+    const exitEnd: Point2D = {
+      x: hitR.x + 1.18 * Math.cos(exitAng),
+      y: hitR.y - 1.18 * Math.sin(exitAng),
+    };
+    line(ctx, vp, [hitL, hitR], s.color, 1.8);
+    line(ctx, vp, [hitR, exitEnd], s.color, 2.2);
+  });
+
+  label(ctx, `A = ${state.prismApexDeg.toFixed(0)}°`, vp.toX(0), vp.toY(top.y) - 12, '#0F172A', 'center');
+  label(
+    ctx,
+    `n = ${res.indexN.toFixed(3)} · n_g = ${res.groupIndexNg.toFixed(3)} · V_d = ${res.abbeNumber.toFixed(1)} · ${res.minDeviationDeg !== null ? `δ_min = ${res.minDeviationDeg.toFixed(1)}°` : 'TIR inside prism'}`,
     16,
     vp.height - 18,
     '#0F172A'

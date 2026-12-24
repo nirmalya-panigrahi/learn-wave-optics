@@ -17,6 +17,12 @@ import {
   computeUniaxialWalkoff,
 } from '../physics/extensions';
 import {
+  computeAbcdMatrix,
+  computeDispersion,
+  computeFraunhofer,
+  computeFresnelReflection,
+} from '../physics/foundations';
+import {
   computeAiryEnvelope,
   computeFresnelZones,
 } from '../physics/huygens';
@@ -337,6 +343,64 @@ export function AuxiliaryPlot({lemmaId, state, title, formulaLatex}: AuxiliaryPl
       drawGrid(pad.t + ph / 2);
       plotSeries(res.ordinaryEllipse, -maxR, maxR, -maxR, maxR, '#0F766E', 1.8);
       plotSeries(res.extraordinaryEllipse, -maxR, maxR, -maxR, maxR, '#C2410C', 1.9);
+    } else if (lemmaId === 'snell_fresnel_reflection') {
+      const res = computeFresnelReflection(state);
+      drawGrid();
+      plotSeries(res.curve.map((c) => ({x: c.angleDeg, y: c.rS})), 0, 88, 0, 1.05, '#0369A1', 2.0);
+      plotSeries(res.curve.map((c) => ({x: c.angleDeg, y: c.rP})), 0, 88, 0, 1.05, '#C2410C', 2.0);
+      const bx = pad.l + (clamp(res.brewsterDeg, 0, 88) / 88) * pw;
+      ctx.save();
+      ctx.strokeStyle = '#0F766E';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(bx, pad.t);
+      ctx.lineTo(bx, pad.t + ph);
+      ctx.stroke();
+      ctx.restore();
+      const px = pad.l + (clamp(res.thetaIDeg, 0, 88) / 88) * pw;
+      const py = pad.t + ph - (res.rP / 1.05) * ph;
+      ctx.fillStyle = '#C2410C';
+      ctx.beginPath();
+      ctx.arc(px, py, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 10px "IBM Plex Mono", monospace';
+      ctx.fillText('R_s (blue) · R_p (red)', pad.l + 6, pad.t + 12);
+    } else if (lemmaId === 'paraxial_abcd_matrices') {
+      const res = computeAbcdMatrix(state);
+      const maxY = Math.max(0.8, ...res.cavityTrace.map((p) => Math.abs(p.y))) * 1.1;
+      drawGrid(pad.t + ph / 2);
+      plotSeries(res.cavityTrace, 0, 14, -maxY, maxY, res.isStableCavity ? '#0F766E' : '#C2410C', 2.2);
+      ctx.fillStyle = res.isStableCavity ? '#0F766E' : '#C2410C';
+      ctx.font = '500 10px "IBM Plex Mono", monospace';
+      ctx.fillText(res.isStableCavity ? 'Bounded cavity' : 'Escaping rays', pad.l + 6, pad.t + 12);
+    } else if (lemmaId === 'fraunhofer_aperture_diffraction') {
+      const res = computeFraunhofer(state);
+      const maxT = res.profile[res.profile.length - 1]?.thetaDeg ?? 1;
+      drawGrid();
+      plotSeries(
+        res.profile.map((p) => ({x: p.thetaDeg, y: Math.log10(Math.max(1e-3, p.intensity))})),
+        -maxT,
+        maxT,
+        -3,
+        0.1,
+        '#0369A1',
+        2.0
+      );
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 10px "IBM Plex Mono", monospace';
+      ctx.fillText('log₁₀(I / I₀) side-lobes', pad.l + 6, pad.t + 12);
+    } else if (lemmaId === 'dispersion_group_velocity') {
+      const res = computeDispersion(state);
+      const allN = res.nCurve.flatMap((p) => [p.n, p.nGroup]);
+      const minN = Math.min(...allN) - 0.03;
+      const maxN = Math.max(...allN) + 0.03;
+      drawGrid();
+      plotSeries(res.nCurve.map((p) => ({x: p.lamNm, y: p.n})), 380, 780, minN, maxN, '#0369A1', 2.1);
+      plotSeries(res.nCurve.map((p) => ({x: p.lamNm, y: p.nGroup})), 380, 780, minN, maxN, '#C2410C', 2.1, true);
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 10px "IBM Plex Mono", monospace';
+      ctx.fillText('n (blue) · n_g (red dashed)', pad.l + 6, pad.t + 12);
     }
   }, [lemmaId, state]);
 

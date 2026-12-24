@@ -1,19 +1,23 @@
 import {Menu, X} from 'lucide-react';
 import {useState} from 'react';
 import {CHAPTERS, LEMMAS} from '../data/curriculum';
-import type {ChapterId, LemmaId} from '../types/optics';
+import type {ChapterId, LemmaId, PageView} from '../types/optics';
 
 interface TopNavProps {
+  pageView: PageView;
   activeChapterId: ChapterId;
   activeLemmaId: LemmaId;
+  onSelectOverview: () => void;
   onSelectChapter: (id: ChapterId) => void;
   onSelectLemma: (id: LemmaId) => void;
   onResetOptics: () => void;
 }
 
 export function TopNav({
+  pageView,
   activeChapterId,
   activeLemmaId,
+  onSelectOverview,
   onSelectChapter,
   onSelectLemma,
   onResetOptics,
@@ -28,7 +32,7 @@ export function TopNav({
           <button
             type="button"
             onClick={() => {
-              onSelectChapter('variational_foundations');
+              onSelectOverview();
               onAfterSelect?.();
             }}
             className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap cursor-pointer"
@@ -47,10 +51,26 @@ export function TopNav({
           )}
         </div>
 
-        {/* Chapter & concept navigation */}
+        {/* Overview + Chapter & concept navigation */}
         <nav aria-label="Optics chapters" className="flex flex-col gap-5">
+          <button
+            type="button"
+            aria-current={pageView === 'overview' ? 'page' : undefined}
+            onClick={() => {
+              onSelectOverview();
+              onAfterSelect?.();
+            }}
+            className={`flex min-h-[34px] items-center rounded-md px-2 py-1.5 text-left text-xs font-semibold transition-colors cursor-pointer ${
+              pageView === 'overview'
+                ? 'bg-[#0369A1]/10 text-[#0369A1]'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            Overview
+          </button>
+
           {CHAPTERS.map((chapter) => {
-            const isChapterActive = chapter.id === activeChapterId;
+            const isChapterActive = pageView !== 'overview' && chapter.id === activeChapterId;
             return (
               <div key={chapter.id} className="flex flex-col gap-1">
                 <button
@@ -70,7 +90,7 @@ export function TopNav({
                 <div className="flex flex-col gap-0.5 pl-1">
                   {chapter.lemmas.map((lemmaId) => {
                     const lemma = LEMMAS[lemmaId];
-                    const isActive = lemmaId === activeLemmaId;
+                    const isActive = pageView !== 'overview' && lemmaId === activeLemmaId;
                     return (
                       <button
                         key={lemmaId}
@@ -132,7 +152,7 @@ export function TopNav({
           </button>
           <button
             type="button"
-            onClick={() => onSelectChapter('variational_foundations')}
+            onClick={onSelectOverview}
             className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap cursor-pointer"
           >
             Optica
