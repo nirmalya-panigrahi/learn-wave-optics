@@ -29,9 +29,9 @@ export const OLYMPIAD_PROBLEMS: Record<LemmaId, OlympiadProblem[]> = {
       solutionSteps: [
         'For TIR from $n$ to air ($1$), $\\tan(\\phi_s/2) = \\frac{\\sqrt{n^2\\sin^2\\theta - 1}}{n\\cos\\theta}$ and $\\tan(\\phi_p/2) = n^2 \\tan(\\phi_s/2)$.',
         'Applying $\\tan\\left(\\frac{\\phi_p - \\phi_s}{2}\\right) = \\frac{\\tan(\\phi_p/2) - \\tan(\\phi_s/2)}{1 + \\tan(\\phi_p/2)\\tan(\\phi_s/2)}$ yields $\\tan\\frac{\\delta}{2} = \\frac{\\cos\\theta\\sqrt{n^2\\sin^2\\theta - 1}}{n\\sin^2\\theta}$.',
-        'To get a net $90^\\circ$ phase retardance, two reflections each contribute $45^\\circ$, giving $\\tan(22.5^\\circ) = \\sqrt{2} - 1 \\approx 0.414$, solved near $\\theta \\approx 54.6^\\circ$ for $n = 1.50$.',
+        'To get a net $90^\\circ$ phase retardance, two reflections each contribute $45^\\circ$, giving $\\tan(22.5^\\circ) = \\sqrt{2} - 1 \\approx 0.4142$. Solving $(1 - s)(n^2 s - 1) = n^2\\tan^2(22.5^\\circ)\\,s^2$ with $s = \\sin^2\\theta$ and $n = 1.50$ yields $2.636\\,s^2 - 3.25\\,s + 1 = 0$, giving the two exact roots $\\theta_1 \\approx 50.2^\\circ$ and $\\theta_2 \\approx 53.3^\\circ$.',
       ],
-      finalAnswerLatex: '\\tan\\frac{\\delta}{2} = \\frac{\\cos\\theta\\sqrt{n^2\\sin^2\\theta - 1}}{n\\sin^2\\theta}',
+      finalAnswerLatex: '\\tan\\frac{\\delta}{2} = \\frac{\\cos\\theta\\sqrt{n^2\\sin^2\\theta - 1}}{n\\sin^2\\theta}, \\quad \\theta \\approx 50.2^\\circ \\text{ or } 53.3^\\circ \\;(n = 1.50)',
     },
   ],
 
@@ -132,9 +132,9 @@ export const OLYMPIAD_PROBLEMS: Record<LemmaId, OlympiadProblem[]> = {
       solutionSteps: [
         'Since $n(y)$ is independent of $x$, $n\\frac{\\mathrm{d}x}{\\mathrm{d}s} = C = n_0\\cos\\theta_0$ is strictly conserved.',
         'Thus $\\frac{\\mathrm{d}}{\\mathrm{d}s} = \\frac{C}{n}\\frac{\\mathrm{d}}{\\mathrm{d}x}$, so $\\frac{C^2}{n}\\frac{\\mathrm{d}^2 y}{\\mathrm{d}x^2} = \\frac{\\mathrm{d}n}{\\mathrm{d}y} \\implies C^2 y\'\' = \\frac{1}{2}\\frac{\\mathrm{d}(n^2)}{\\mathrm{d}y} = -n_0^2 g^2 y$.',
-        'Notice this is *exact* even beyond small angles! The frequency in $x$ is $k_x = \\frac{n_0 g}{C} = \\frac{g}{\\cos\\theta_0}$, giving full period $P = \\frac{2\\pi\\cos\\theta_0}{g}$.',
+        'Notice this is *exact* even beyond small angles! The spatial wavenumber along $x$ is $k_x = \\frac{n_0 g}{C} = \\frac{g}{\\cos\\theta_0}$, so the full sinusoidal period is $P = \\frac{2\\pi\\cos\\theta_0}{g}$ and the distance between **consecutive axial crossings** (one half-period) is $L_{\\text{cross}} = \\frac{\\pi\\cos\\theta_0}{g}$.',
       ],
-      finalAnswerLatex: 'P = \\frac{2\\pi\\cos\\theta_0}{g}',
+      finalAnswerLatex: 'L_{\\text{cross}} = \\frac{\\pi\\cos\\theta_0}{g} \\quad (\\text{full pitch } P = 2 L_{\\text{cross}})',
     },
     {
       id: 'grin-2',
@@ -262,7 +262,7 @@ export const OLYMPIAD_PROBLEMS: Record<LemmaId, OlympiadProblem[]> = {
       sourceNote: 'Airy Rainbow Theory',
       statement:
         'How does the angular spacing $\\Delta\\theta$ between the primary rainbow peak and its first supernumerary arc depend on raindrop radius $a$ and wavelength $\\lambda$?',
-      hint: 'Use the dimensionless Airy variable $\\zeta \\propto k^{2/3} R^{1/3} \\theta$, where droplet caustic radius $R \\propto a$.',
+      hint: 'Use the dimensionless Airy variable $\\zeta = (2k^2/R)^{1/3} x_\\perp$ with $x_\\perp \\propto R\\,\\Delta\\theta$ and caustic radius $R \\propto a$, so $\\zeta \\propto k^{2/3} R^{2/3} \\Delta\\theta$.',
       solutionSteps: [
         'Near a fold caustic, peak positions sit at fixed zeros/extrema of $\\mathrm{Ai}(\\zeta)$, so $\\Delta\\zeta = \\text{const}$.',
         'Since $\\zeta \\propto \\left(\\frac{k^2}{a}\\right)^{1/3} (a\\,\\Delta\\theta) = k^{2/3} a^{2/3}\\Delta\\theta$, we get $\\Delta\\theta \\propto (\\lambda/a)^{2/3}$.',
@@ -332,12 +332,12 @@ export const OLYMPIAD_PROBLEMS: Record<LemmaId, OlympiadProblem[]> = {
       difficulty: 'National',
       sourceNote: 'Differential Geometry & Optics',
       statement:
-        'Find the evolute of the parabola $x = \\frac{y^2}{4f}$ (which equals the normal-incidence caustic of a parabolic curve).',
+        'Find the evolute of the parabola $x = \\frac{y^2}{4f}$ (the caustic of rays launched along the local surface normals—*not* a flat parallel axial beam, which focuses stigmatically to $(f, 0)$).',
       hint: 'Compute center of curvature $(x_c, y_c) = \\mathbf{r} + \\frac{1}{\\kappa}\\hat{\\mathbf{n}}$ using $y = 2ft$.',
       solutionSteps: [
         'Parameterize $\\mathbf{r}(t) = (f t^2, 2f t)$, so $\\mathbf{r}\'(t) = (2ft, 2f)$ and $\\mathbf{r}\'\'(t) = (2f, 0)$.',
         'Using the curvature center formula yields $x_c = 2f + 3ft^2$ and $y_c = -2ft^3$.',
-        'Eliminating $t$ produces the classic semicubical parabola cusp right at $(2f, 0)$!',
+        'Eliminating $t$ produces the semicubical parabola cusp at $(2f, 0)$—distinct from the parallel-beam point focus at $(f, 0)$.',
       ],
       finalAnswerLatex: '27 f y_c^2 = 4(x_c - 2f)^3',
     },
@@ -423,7 +423,7 @@ export const OLYMPIAD_PROBLEMS: Record<LemmaId, OlympiadProblem[]> = {
       sourceNote: 'Crystal Optics',
       statement:
         'A light wave propagates inside calcite ($n_o = 1.658$, $n_e = 1.486$) with its wavevector $\\mathbf{k}$ making angle $\\theta$ with the optic axis. Find the maximum possible walk-off angle $\\delta_{\\max}$ between $\\mathbf{k}$ and Poynting vector $\\mathbf{S}$.',
-      hint: 'The angle between $\\mathbf{k}$ and the normal to the ellipse $(k_x/n_e)^2 + (k_z/n_o)^2 = 1$ satisfies $\\tan\\delta = \\frac{|n_o^2 - n_e^2|\\tan\\theta}{n_o^2 + n_e^2\\tan^2\\theta}$.',
+      hint: 'The angle between $\\mathbf{k}$ and the normal to the ellipse $(k_x/n_e)^2 + (k_z/n_o)^2 = 1$ satisfies $\\tan\\delta = \\frac{|n_o^2 - n_e^2|\\tan\\theta}{n_e^2 + n_o^2\\tan^2\\theta}$.',
       solutionSteps: [
         'Differentiating the ellipse equation gives Poynting direction $\\tan\\theta_S = \\frac{n_o^2}{n_e^2}\\tan\\theta$.',
         'Using $\\tan(\\theta_S - \\theta) = \\frac{(n_o^2 - n_e^2)\\tan\\theta}{n_e^2 + n_o^2\\tan^2\\theta}$ and maximizing via AM-GM gives $\\tan\\theta_{\\text{opt}} = n_e/n_o$.',

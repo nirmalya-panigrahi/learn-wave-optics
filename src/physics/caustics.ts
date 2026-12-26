@@ -260,9 +260,10 @@ export function computeEvoluteDuality(state: OpticalState): EvoluteResult {
   const normals: {origin: Point2D; center: Point2D; isCuspCandidate: boolean}[] = [];
   const obliqueRays: {origin: Point2D; end: Point2D}[] = [];
 
-  const dirIn = {x: Math.cos(theta), y: Math.sin(theta)};
   const total = 100;
   let prevK = 0;
+  const cosD = Math.cos(theta);
+  const sinD = Math.sin(theta);
 
   for (let i = 0; i <= total; i++) {
     const u = -1 + (2 * i) / total;
@@ -291,11 +292,13 @@ export function computeEvoluteDuality(state: OpticalState): EvoluteResult {
 
     if (i % 6 === 0) {
       const len = Math.hypot(d1.x, d1.y) || 1;
+      // Inward normal pointing toward centers of curvature (-x side for concave reflector)
       const nx = -d1.y / len;
       const ny = d1.x / len;
-      const dot = dirIn.x * nx + dirIn.y * ny;
-      const rx = dirIn.x - 2 * dot * nx;
-      const ry = dirIn.y - 2 * dot * ny;
+      // Incoming conformal normal-wavefront ray tilted by deltaTheta relative to -n,
+      // reflecting specularly to angle -deltaTheta relative to +n (exact evolute at deltaTheta = 0).
+      const rx = nx * cosD + ny * sinD;
+      const ry = -nx * sinD + ny * cosD;
       obliqueRays.push({origin: p, end: {x: p.x + rx * 2.2, y: p.y + ry * 2.2}});
     }
   }

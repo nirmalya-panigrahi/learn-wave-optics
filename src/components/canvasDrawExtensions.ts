@@ -89,6 +89,23 @@ export function drawGrin(ctx: CanvasRenderingContext2D, vp: CanvasViewport, stat
     line(ctx, vp, r.points, r.trapped ? branchColor(r.branchIndex) : '#C2410C', 1.9);
   }
 
+  // Highlight point-source P0 and antipodal conjugate image P1 for Maxwell fisheye
+  if (state.grinProfileFamily === 'maxwell_fisheye') {
+    for (const [pt, lbl, col, align] of [
+      [{x: -1, y: 0}, 'P₀', '#0F172A', 'right'],
+      [{x: 1, y: 0}, 'P₁', '#C2410C', 'left'],
+    ] as [Point2D, string, string, CanvasTextAlign][]) {
+      ctx.beginPath();
+      ctx.arc(vp.toX(pt.x), vp.toY(pt.y), 5, 0, 2 * PI);
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      label(ctx, lbl, vp.toX(pt.x) + (align === 'right' ? -10 : 10), vp.toY(pt.y), col, align);
+    }
+  }
+
   label(ctx, res.profileLabel, 16, vp.height - 18, '#0F172A');
 }
 
@@ -230,7 +247,7 @@ export function drawRainbow(ctx: CanvasRenderingContext2D, vp: CanvasViewport, s
   label(
     ctx,
     res.descartesAngleDeg !== null
-      ? `p=${res.orderP} (${res.orderP - 1} bounce${res.orderP - 1 === 1 ? '' : 's'}) · Descartes θᵢ=${res.descartesThetaIDeg?.toFixed(1)}° · n=${res.indexN.toFixed(3)}`
+      ? `p=${res.orderP} (${res.orderP - 1} bounce${res.orderP - 1 === 1 ? '' : 's'}) · θᵢ=${res.descartesThetaIDeg?.toFixed(1)}° · anti-solar ${(180 - res.descartesAngleDeg).toFixed(1)}° · n=${res.indexN.toFixed(3)}`
       : `p=1 (pure transmission, no Descartes fold caustic) · n=${res.indexN.toFixed(3)}`,
     16,
     vp.height - 18,
@@ -447,28 +464,42 @@ export function drawParaxialAbcd(ctx: CanvasRenderingContext2D, vp: CanvasViewpo
     }
   }
 
-  // Object arrow
+  // Object arrow at exact un-clamped position xObj = -res.sObj
   const hObj = 0.55 * clamp(state.apertureRadius, 0.35, 1.0);
-  const xObj = -Math.min(1.65, res.sObj);
+  const xObj = -res.sObj;
   line(ctx, vp, [{x: xObj, y: 0}, {x: xObj, y: hObj}], '#0369A1', 2.8);
   label(ctx, 'Object', vp.toX(xObj), vp.toY(hObj) - 12, '#0369A1', 'center');
 
-  // Principal rays
+  // Principal rays (all three intersect at exact image position (sImg, hImg))
   const rayColors = ['#0369A1', '#0F766E', '#C2410C'];
   res.rayTraces.forEach((trace, idx) => {
     line(ctx, vp, trace, rayColors[idx % rayColors.length], 1.7);
   });
 
-  // Image arrow if real and inside viewport
-  if (res.sImg !== null && res.sImg > 0.05 && res.sImg < vp.xMax - 0.1) {
-    const hImg = clamp(-hObj * (res.sImg / res.sObj), -1.05, 1.05);
-    line(ctx, vp, [{x: res.sImg, y: 0}, {x: res.sImg, y: hImg}], '#C2410C', 2.8);
-    label(ctx, 'Image', vp.toX(res.sImg), vp.toY(hImg) + (hImg < 0 ? 14 : -12), '#C2410C', 'center');
+  // Virtual image dashed ray back-extensions when object lies inside F
+  res.virtualRayExtensions.forEach((ext, idx) => {
+    line(ctx, vp, ext, rayColors[idx % rayColors.length] + '88', 1.3, true);
+  });
+
+  // Real or virtual image arrow if inside viewport
+  if (res.sImg !== null && Math.abs(res.sImg) > 0.05 && res.sImg > vp.xMin + 0.1 && res.sImg < vp.xMax - 0.1) {
+    const hImgRaw = -hObj * (res.sImg / res.sObj);
+    const hImg = clamp(hImgRaw, -1.12, 1.12);
+    const isVirtual = res.sImg < 0;
+    line(ctx, vp, [{x: res.sImg, y: 0}, {x: res.sImg, y: hImg}], '#C2410C', 2.6, isVirtual);
+    label(
+      ctx,
+      isVirtual ? 'Virtual' : 'Image',
+      vp.toX(res.sImg),
+      vp.toY(hImg) + (hImg < 0 ? 14 : -12),
+      '#C2410C',
+      'center'
+    );
   }
 
   label(
     ctx,
-    `det(M) = ${res.determinant.toFixed(2)} · f = ${res.f.toFixed(2)} · g² = ${res.stabilityParam.toFixed(2)} (${res.isStableCavity ? 'stable' : 'unstable'})`,
+    `det(M) = ${res.cavityDet.toFixed(2)} · f = ${res.f.toFixed(2)} · g² = ${res.stabilityParam.toFixed(2)} (${res.isStableCavity ? 'stable' : 'unstable'})`,
     16,
     vp.height - 18,
     res.isStableCavity ? '#0F766E' : '#C2410C'

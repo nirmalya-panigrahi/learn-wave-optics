@@ -12,6 +12,7 @@ export interface FermatAnalysis {
   trueRay: Point2D[];
   trialPath: Point2D[];
   conjugateZ: number;
+  gradientG: number;
   secondVariation: number;
   morseIndex: number;
   regimeLabel: string;
@@ -23,44 +24,56 @@ export interface FermatAnalysis {
 }
 
 /**
- * Models a parabolic/curved reflective or GRIN-equivalent imaging geometry
- * where moving receiverZ across the conjugate plane flips the sign of
- * delta^2 S (from strict minimum, through degenerate saddle, to maximum/saddle).
+ * Evaluates the parabolic GRIN refractive index n(y) = 1 - 0.5 * g^2 * y^2
+ * shared between Fermat path integration and live cursor OPL readouts.
+ */
+export function evalFermatIndex(y: number, g: number): number {
+  return Math.max(0.25, 1 - 0.5 * g * g * y * y);
+}
+
+/**
+ * Numerically integrates optical path length S[gamma] = int n(y) ds along a polyline.
+ */
+export function integratePathOpl(points: Point2D[], g: number): number {
+  let opl = 0;
+  for (let i = 1; i < points.length; i++) {
+    const p0 = points[i - 1];
+    const p1 = points[i];
+    const ds = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+    const nMid = evalFermatIndex(0.5 * (p0.y + p1.y), g);
+    opl += nMid * ds;
+  }
+  return opl;
+}
+
+/**
+ * Models a parabolic GRIN medium n(y) = 1 - 0.5 g^2 y^2 where every point on
+ * the OPL graph is computed by numerically integrating the actual drawn curve
+ * gamma(u). Crossing receiver position past the conjugate plane z_c = pi / g
+ * genuinely flips delta^2 S from positive (minimum) to negative (saddle).
  */
 export function computeFermatAnalysis(state: OpticalState): FermatAnalysis {
-  const zTarget = clamp(state.receiverZ, -0.6, 2.2);
+  const zTarget = clamp(state.receiverZ, -0.5, 2.2);
   const kappa = clamp(state.interfaceCurvatureKappa, -1.2, 1.2);
   const alpha = clamp(state.indexGradientAlpha, -0.45, 0.85);
   const aperture = clamp(state.apertureRadius, 0.25, 1.0);
   const pert = clamp(state.pathPerturbation, -1, 1);
 
-  // Effective focal conjugate position along normalized axis x in [0, 2.2]
-  // Higher GRIN gradient or positive curvature pulls the conjugate closer.
-  const power = Math.max(0.18, 0.55 + 0.5 * kappa + 0.55 * alpha);
-  const conjugateZ = clamp(1.0 / power, 0.45, 3.8);
+  // Effective GRIN focusing strength g; conjugate focus sits at x = pi / g
+  const gradientG = clamp(1.18 + 0.38 * kappa + 0.55 * alpha, 0.45, 2.0);
+  const conjugateZ = Math.PI / gradientG;
 
-  // Quadratic coefficient of OPL with respect to transverse midpoint u:
-  // S(u) = S0 + c2 * (u - 0)^2 + c4 * u^4
-  // Before conjugate (zTarget < conjugateZ): c2 > 0 (minimum, Morse index 0).
-  // After conjugate (zTarget > conjugateZ): c2 < 0 (saddle/maximum, Morse index 1).
-  const c2 = (conjugateZ - zTarget) * 0.42;
-  const c4 = 0.08 * (1 + 0.8 * Math.abs(kappa)) * Math.sign(c2 === 0 ? 1 : c2);
-
-  // True geometric ray connects source (0,0) -> (zTarget, 0) along axis,
-  // flanked by neighboring virtual stationary paths for visual clarity.
   const source: Point2D = {x: 0, y: 0};
   const target: Point2D = {x: Math.max(0.35, zTarget + 0.85), y: 0};
-  const midX = (source.x + target.x) * 0.5;
-  const sampleCount = 60;
+  const sampleCount = 80;
 
   const evalTrial = (amp: number): Point2D[] => {
     const pts: Point2D[] = [];
     for (let i = 0; i <= sampleCount; i++) {
       const t = i / sampleCount;
       const x = source.x + t * (target.x - source.x);
-      // Smooth endpoint-fixed transverse variation delta gamma(t) = amp * sin(pi t)
-      const harmonic = 0.14 * pert * Math.sin(2 * Math.PI * t) * Math.abs(amp) * 0.25;
-      const y = amp * aperture * 0.65 * Math.sin(Math.PI * t) + harmonic;
+      // Pure endpoint-fixed harmonic variation delta gamma(t) = A sin(pi t)
+      const y = amp * aperture * 0.52 * Math.sin(Math.PI * t);
       pts.push({x, y});
     }
     return pts;
@@ -68,42 +81,44 @@ export function computeFermatAnalysis(state: OpticalState): FermatAnalysis {
 
   const trueRay = evalTrial(0);
   const trialPath = evalTrial(pert);
+  const baseS = integratePathOpl(trueRay, gradientG);
 
-  // Numerical optical path along curve with GRIN profile n(y) = n0 * (1 - 0.5 * alpha_eff * y^2)
   const oplProfile: {u: number; opl: number; deltaS: number}[] = [];
-  const baseS = target.x - source.x;
   let minOpl = Infinity;
   let maxOpl = -Infinity;
 
-  for (let i = 0; i <= 80; i++) {
-    const u = -1 + (2 * i) / 80;
-    const deltaS = c2 * u * u + c4 * u * u * u * u;
-    const opl = baseS + deltaS;
+  for (let i = 0; i <= 64; i++) {
+    const u = -1 + (2 * i) / 64;
+    const opl = integratePathOpl(evalTrial(u), gradientG);
+    const deltaS = opl - baseS;
     if (opl < minOpl) minOpl = opl;
     if (opl > maxOpl) maxOpl = opl;
     oplProfile.push({u, opl, deltaS});
   }
 
-  // Evaluate Morse index & human-readable regime
-  const eps = 0.04;
+  // Numerical second variation d^2S/du^2 at u = 0 via central finite difference
+  const du = 0.08;
+  const sPlus = integratePathOpl(evalTrial(du), gradientG);
+  const sMinus = integratePathOpl(evalTrial(-du), gradientG);
+  const secondVariation = (sPlus - 2 * baseS + sMinus) / (du * du);
+
+  const eps = 0.035;
   let morseIndex = 0;
   let regimeLabel = 'Strict minimum (δ²S > 0)';
-  if (Math.abs(c2) <= eps) {
+  if (Math.abs(secondVariation) <= eps) {
     morseIndex = 0;
-    regimeLabel = 'Conjugate caustic (δ²S = 0)';
-  } else if (c2 < 0) {
+    regimeLabel = 'Conjugate caustic (δ²S ≈ 0)';
+  } else if (secondVariation < 0) {
     morseIndex = 1;
     regimeLabel = 'Post-conjugate saddle / max (δ²S < 0)';
   }
-
-  // Ensure midX is referenced in case diagnostics query midpoint
-  void midX;
 
   return {
     trueRay,
     trialPath,
     conjugateZ,
-    secondVariation: 2 * c2,
+    gradientG,
+    secondVariation,
     morseIndex,
     regimeLabel,
     oplProfile,

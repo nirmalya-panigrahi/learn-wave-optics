@@ -82,6 +82,9 @@ export function computeHuygensEnvelope(state: OpticalState): HuygensResult {
 }
 
 export interface FresnelResult {
+  isCornu: boolean;
+  blockedZones: number;
+  spiralPoints: {u: number; x: number; y: number}[];
   cornuPoints: {v: number; x: number; y: number}[];
   activeStart: {x: number; y: number};
   activeEnd: {x: number; y: number};
@@ -89,65 +92,101 @@ export interface FresnelResult {
   relativeIntensity: number;
   phaseRad: number;
   zoneRadii: number[];
+  straightEdgeOffset: number;
 }
 
 /**
- * Computes the Cornu spiral, Fresnel zone radii, and obstructed complex
- * amplitude for open aperture, opaque disk (Arago spot), zone plate, or half plane.
+ * Computes exact circular Fresnel half-period zone integrals for open apertures,
+ * opaque disks (Arago-Poisson spot), and zone plates, and the genuine 1D Cornu
+ * spiral integral strictly for straight-edge half-plane diffraction.
  */
 export function computeFresnelZones(state: OpticalState): FresnelResult {
   const N = clamp(state.fresnelZones, 0.5, 12.0);
   const lambdaFactor = clamp(state.wavelengthNm / 550, 0.65, 1.45);
-  const cornuPoints: {v: number; x: number; y: number}[] = [];
 
+  // 1D Cornu spiral (strictly for straight-edge / slit geometry)
+  const cornuPoints: {v: number; x: number; y: number}[] = [];
   for (let i = -80; i <= 80; i++) {
     const v = (i / 80) * 3.6;
     const {c, s} = fresnelIntegrals(v);
     cornuPoints.push({v, x: c, y: s});
   }
 
-  const vEdge = Math.sqrt(Math.max(0.1, N));
-  let activeStart = {x: 0, y: 0};
-  let activeEnd = {x: 0, y: 0};
-  let dx = 0;
-  let dy = 0;
+  // Exact circular Fresnel phasor curve normalized so E(0, inf) = 1 + 0i:
+  // E(0, u) = 1 - exp((i*pi - alpha)*u), with small obliquity taper alpha.
+  const alpha = 0.015;
+  const evalCircleCumulative = (u: number) => {
+    const mag = Math.exp(-alpha * u);
+    return {
+      x: 1 - mag * Math.cos(PI * u),
+      y: -mag * Math.sin(PI * u),
+    };
+  };
 
-  if (state.obstructionMode === 'open') {
-    const p1 = fresnelIntegrals(-vEdge);
-    const p2 = fresnelIntegrals(vEdge);
-    activeStart = {x: p1.c, y: p1.s};
-    activeEnd = {x: p2.c, y: p2.s};
-    dx = p2.c - p1.c;
-    dy = p2.s - p1.s;
-  } else if (state.obstructionMode === 'half_plane') {
-    const p1 = fresnelIntegrals(0);
-    const p2 = fresnelIntegrals(Math.min(3.5, vEdge * 1.4));
-    activeStart = {x: p1.c, y: p1.s};
-    activeEnd = {x: p2.c, y: p2.s};
-    dx = p2.c - p1.c;
-    dy = p2.s - p1.s;
-  } else if (state.obstructionMode === 'opaque_disk') {
-    // Arago-Poisson spot: circular symmetry gives E_axis ≈ 0.5 * E_{k+1} * cos(delta_obliq),
-    // nearly matching the unobstructed amplitude even when central zones are blocked.
-    const inner = fresnelIntegrals(Math.sqrt(Math.max(0.2, N * 0.45)));
-    activeStart = {x: inner.c, y: inner.s};
-    activeEnd = {x: 0.5, y: 0.5};
-    const obliquityTaper = 1 / (1 + 0.03 * N);
-    dx = 0.92 * obliquityTaper;
-    dy = 0.92 * obliquityTaper;
-  } else {
-    // Fresnel zone plate: constructive sum of odd half-period zones
-    const totalZones = Math.max(1, Math.floor(N));
-    const oddCount = Math.ceil(totalZones / 2);
-    activeStart = {x: 0, y: 0};
-    activeEnd = {x: 0, y: oddCount * 0.45};
-    dx = activeEnd.x;
-    dy = activeEnd.y;
+  const spiralPoints: {u: number; x: number; y: number}[] = [];
+  const uMax = Math.max(8, Math.ceil(N) + 1);
+  const totalSteps = uMax * 24;
+  for (let i = 0; i <= totalSteps; i++) {
+    const u = (uMax * i) / totalSteps;
+    const pt = evalCircleCumulative(u);
+    spiralPoints.push({u, x: pt.x, y: pt.y});
   }
 
-  const freeAmp = Math.SQRT2; // Distance between (-0.5,-0.5) and (0.5,0.5)
+  const isCornu = state.obstructionMode === 'half_plane';
+  let activeStart = {x: 0, y: 0};
+  let activeEnd = {x: 1, y: 0};
+  let dx = 1;
+  let dy = 0;
+  let blockedZones = 0;
+  let straightEdgeOffset = 0;
+
+  if (state.obstructionMode === 'open') {
+    const end = evalCircleCumulative(N);
+    activeStart = {x: 0, y: 0};
+    activeEnd = end;
+    dx = end.x;
+    dy = end.y;
+  } else if (state.obstructionMode === 'opaque_disk') {
+    // Disk blocks the first k = floor(N) central zones; remaining zones k -> inf
+    // sum to E(k, inf) = exp((i*pi - alpha)*k), giving Arago-Poisson spot I/I0 ≈ exp(-2*alpha*k) ≈ 1.
+    blockedZones = Math.max(1, Math.floor(N));
+    const start = evalCircleCumulative(blockedZones);
+    activeStart = start;
+    activeEnd = {x: 1, y: 0};
+    dx = activeEnd.x - activeStart.x;
+    dy = activeEnd.y - activeStart.y;
+  } else if (state.obstructionMode === 'zone_plate') {
+    // Opaque zone plate blocks even zones and sums odd zones m = 1, 3, 5, ... <= floor(N).
+    const totalZones = Math.max(1, Math.floor(N));
+    let sumX = 0;
+    let sumY = 0;
+    for (let m = 1; m <= totalZones; m += 2) {
+      const p0 = evalCircleCumulative(m - 1);
+      const p1 = evalCircleCumulative(m);
+      sumX += p1.x - p0.x;
+      sumY += p1.y - p0.y;
+    }
+    activeStart = {x: 0, y: 0};
+    activeEnd = {x: sumX, y: sumY};
+    dx = sumX;
+    dy = sumY;
+  } else {
+    // Half-plane straight edge: genuine 1D Cornu integral from v0 to +inf.
+    // v0 = 0 sits at the geometric shadow edge where I/I0 = 0.25 exactly.
+    // Lower N pushes the edge past P into shadow; higher N pulls it into the lit region.
+    const v0 = clamp((4.0 - N) * 0.45, -2.8, 2.8);
+    straightEdgeOffset = v0;
+    const pStart = fresnelIntegrals(v0);
+    const pInf = {c: 0.5, s: 0.5};
+    activeStart = {x: pStart.c, y: pStart.s};
+    activeEnd = {x: pInf.c, y: pInf.s};
+    // Normalize by unobstructed infinite wave length sqrt(2)
+    dx = (pInf.c - pStart.c) / Math.SQRT2;
+    dy = (pInf.s - pStart.s) / Math.SQRT2;
+  }
+
   const resultantAmplitude = Math.hypot(dx, dy);
-  const relativeIntensity = Math.pow(resultantAmplitude / freeAmp, 2);
+  const relativeIntensity = resultantAmplitude * resultantAmplitude;
   const phaseRad = Math.atan2(dy, dx);
 
   const maxRings = Math.max(2, Math.min(12, Math.ceil(N)));
@@ -157,6 +196,9 @@ export function computeFresnelZones(state: OpticalState): FresnelResult {
   }
 
   return {
+    isCornu,
+    blockedZones,
+    spiralPoints,
     cornuPoints,
     activeStart,
     activeEnd,
@@ -164,6 +206,7 @@ export function computeFresnelZones(state: OpticalState): FresnelResult {
     relativeIntensity,
     phaseRad,
     zoneRadii,
+    straightEdgeOffset,
   };
 }
 

@@ -105,7 +105,7 @@ export function getLemmaBounds(lemmaId: LemmaId): [number, number, number, numbe
     case 'snell_fresnel_reflection':
       return [-1.45, 1.45, -1.25, 1.25];
     case 'paraxial_abcd_matrices':
-      return [-1.95, 2.25, -1.2, 1.2];
+      return [-3.3, 3.3, -1.25, 1.25];
     case 'fraunhofer_aperture_diffraction':
       return [-1.15, 1.15, -1.05, 1.05];
     case 'dispersion_group_velocity':
@@ -204,7 +204,7 @@ function drawFermat(ctx: CanvasRenderingContext2D, vp: CanvasViewport, state: Op
     drawLabel(ctx, `z_c = ${res.conjugateZ.toFixed(2)}`, cx + 6, 26, '#C2410C');
   }
 
-  // Family of neighboring variation curves
+  // Family of neighboring variation curves matching exact evalTrial amplitude
   if (state.overlays.rays) {
     for (const amp of [-0.9, -0.5, 0.5, 0.9]) {
       const pts: Point2D[] = [];
@@ -212,7 +212,7 @@ function drawFermat(ctx: CanvasRenderingContext2D, vp: CanvasViewport, state: Op
         const t = i / 40;
         pts.push({
           x: res.source.x + t * (res.target.x - res.source.x),
-          y: amp * state.apertureRadius * 0.65 * Math.sin(PI * t),
+          y: amp * state.apertureRadius * 0.52 * Math.sin(PI * t),
         });
       }
       strokePolyline(ctx, vp, pts, 'rgba(100, 116, 139, 0.25)', 1);
@@ -399,15 +399,18 @@ function drawFresnelZones(ctx: CanvasRenderingContext2D, vp: CanvasViewport, sta
   const cx = vp.toX(0);
   const cy = vp.toY(0);
 
-  // Concentric Fresnel half-period rings scaled nicely inside canvas
+  // Concentric Fresnel half-period rings matching exact integrated zone count
   const maxR = Math.min(vp.width, vp.height) * 0.4;
-  const ringCount = res.zoneRadii.length;
+  const ringCount =
+    state.obstructionMode === 'opaque_disk'
+      ? Math.max(res.zoneRadii.length + 2, res.blockedZones + 3)
+      : res.zoneRadii.length;
 
   for (let i = ringCount - 1; i >= 0; i--) {
-    const r = ((Math.sqrt(i + 1)) / Math.sqrt(Math.max(1, ringCount))) * maxR;
+    const r = (Math.sqrt(i + 1) / Math.sqrt(Math.max(1, ringCount))) * maxR;
     const isEven = (i + 1) % 2 === 0;
     let blocked = false;
-    if (state.obstructionMode === 'opaque_disk' && i < Math.floor(ringCount * 0.35)) {
+    if (state.obstructionMode === 'opaque_disk' && i < res.blockedZones) {
       blocked = true;
     } else if (state.obstructionMode === 'zone_plate' && isEven) {
       blocked = true;
@@ -428,16 +431,17 @@ function drawFresnelZones(ctx: CanvasRenderingContext2D, vp: CanvasViewport, sta
     ctx.restore();
   }
 
-  // Half-plane straight edge overlay
+  // Half-plane straight edge overlay shifted by v0 (v0 = 0 at observation point P)
   if (state.obstructionMode === 'half_plane') {
+    const edgePx = clamp(cx + res.straightEdgeOffset * 48, 24, vp.width - 24);
     ctx.save();
     ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-    ctx.fillRect(0, 0, cx, vp.height);
+    ctx.fillRect(0, 0, edgePx, vp.height);
     ctx.strokeStyle = '#C2410C';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(cx, 0);
-    ctx.lineTo(cx, vp.height);
+    ctx.moveTo(edgePx, 0);
+    ctx.lineTo(edgePx, vp.height);
     ctx.stroke();
     ctx.restore();
   }
@@ -451,9 +455,16 @@ function drawFresnelZones(ctx: CanvasRenderingContext2D, vp: CanvasViewport, sta
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
+  const modeNote =
+    state.obstructionMode === 'opaque_disk'
+      ? ` · ${res.blockedZones} blocked`
+      : state.obstructionMode === 'half_plane'
+        ? ` · v₀ = ${res.straightEdgeOffset.toFixed(2)}`
+        : '';
+
   drawLabel(
     ctx,
-    `I / I₀ ≈ ${res.relativeIntensity.toFixed(2)} · φ = ${((res.phaseRad * 180) / PI).toFixed(0)}°`,
+    `I / I₀ ≈ ${res.relativeIntensity.toFixed(2)} · φ = ${((res.phaseRad * 180) / PI).toFixed(0)}°${modeNote}`,
     16,
     vp.height - 18,
     '#0F172A'
@@ -669,8 +680,8 @@ function drawEvolute(ctx: CanvasRenderingContext2D, vp: CanvasViewport, state: O
   drawLabel(
     ctx,
     res.isNormalIncidence
-      ? 'Normal incidence: evolute = exact caustic'
-      : `Oblique θᵢ = ${state.incidenceAngleDeg.toFixed(0)}°: rays detach from evolute`,
+      ? 'Conformal normal wavefront (δθ = 0°): evolute = exact caustic'
+      : `Tilt δθ = ${state.incidenceAngleDeg.toFixed(0)}° from local normal: rays detach from evolute`,
     16,
     vp.height - 18,
     res.isNormalIncidence ? '#0F766E' : '#B45309'

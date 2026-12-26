@@ -28,37 +28,48 @@ export function runVerificationHook(
   if (hookId === 'check_snell_and_eikonal_continuity') {
     if (lemmaId === 'snell_fresnel_reflection') {
       const f = computeFresnelReflection(state);
+      const n2 = state.indexRatio;
+      const snellResidual =
+        f.thetaTDeg !== null
+          ? Math.abs(
+              Math.sin((f.thetaIDeg * Math.PI) / 180) -
+                n2 * Math.sin((f.thetaTDeg * Math.PI) / 180)
+            )
+          : 0;
+      const ok = f.isTir || snellResidual < 1e-4;
       return {
         id: hookId,
         label: 'Snell & Brewster geometry',
-        status: f.isTir ? 'boundary' : 'pass',
-        metric: f.isTir ? `TIR (θc = ${f.criticalDeg?.toFixed(1)}°)` : `θ_B = ${f.brewsterDeg.toFixed(1)}°`,
+        status: !f.isTir && ok ? 'pass' : 'boundary',
+        metric: f.isTir
+          ? `TIR (θc = ${f.criticalDeg?.toFixed(1)}°)`
+          : `|Δ(n sinθ)| = ${snellResidual.toExponential(0)} · θ_B = ${f.brewsterDeg.toFixed(1)}°`,
         detail: f.isTir
           ? 'No real refracted ray past critical angle; evanescent tail carries zero net normal flux.'
-          : `At Brewster incidence, R_p drops to zero while R_s stays positive.`,
+          : 'Independent check of n₁ sin θᵢ = n₂ sin θₜ across the planar boundary.',
       };
     }
     if (lemmaId === 'paraxial_abcd_matrices') {
       const m = computeAbcdMatrix(state);
-      const ok = Math.abs(m.determinant - 1) < 1e-6;
+      const ok = Math.abs(m.cavityDet - 1) < 1e-5;
       return {
         id: hookId,
-        label: 'Symplectic determinant',
+        label: 'Round-trip symplectic det',
         status: ok && m.isStableCavity ? 'pass' : 'boundary',
-        metric: `det(M) = ${m.determinant.toFixed(2)} · g² = ${m.stabilityParam.toFixed(2)}`,
+        metric: `det(M) = ${m.cavityDet.toFixed(3)} · tr = ${m.cavityTraceSum.toFixed(2)}`,
         detail: m.isStableCavity
-          ? 'Unimodular matrix preserves optical étendue and traps cavity rays.'
-          : 'Cavity spacing lies outside 0 ≤ g² ≤ 1; rays diverge across passes.',
+          ? 'Full round-trip matrix H² satisfies |tr(M)| ≤ 2 (0 ≤ g² ≤ 1); rays stay trapped.'
+          : 'Full round-trip matrix satisfies |tr(M)| > 2; cavity rays escape exponentially.',
       };
     }
     if (lemmaId === 'dispersion_group_velocity') {
       const d = computeDispersion(state);
-      const ok = d.groupIndexNg >= d.indexN;
+      const ok = d.groupIndexNg > d.indexN && d.minDeviationDeg !== null;
       return {
         id: hookId,
         label: 'Normal dispersion check',
-        status: ok && d.minDeviationDeg !== null ? 'pass' : 'boundary',
-        metric: `n_g = ${d.groupIndexNg.toFixed(3)} > n = ${d.indexN.toFixed(3)}`,
+        status: ok ? 'pass' : 'boundary',
+        metric: `n_g = ${d.groupIndexNg.toFixed(3)} · n = ${d.indexN.toFixed(3)}`,
         detail:
           d.minDeviationDeg !== null
             ? `Abbe V_d = ${d.abbeNumber.toFixed(1)}; pulse envelope trails phase crests (v_g < v_p).`
@@ -70,12 +81,12 @@ export function runVerificationHook(
       const ok = u.tangentialMatchError < 1e-4;
       return {
         id: hookId,
-        label: 'Tangential kₜ continuity',
+        label: 'Index-surface residual',
         status: ok ? 'pass' : 'boundary',
-        metric: `|Δkₜ| = ${u.tangentialMatchError.toExponential(1)}`,
+        metric: `|F(kₑ)−1| = ${u.tangentialMatchError.toExponential(1)}`,
         detail: ok
-          ? 'Phase-matching holds across the crystal face while Poynting walk-off diverges.'
-          : 'Check grazing crystal incidence.',
+          ? 'Solved wavevector kₑ lies on the rotated extraordinary dispersion ellipse.'
+          : 'Wavevector deviated from the crystal dispersion ellipse.',
       };
     }
     if (lemmaId === 'eikonal_and_luneburg_trajectories') {
@@ -167,18 +178,22 @@ export function runVerificationHook(
         id: hookId,
         label: 'Fresnel flux conservation',
         status: ok ? 'pass' : 'boundary',
-        metric: `R_s+T_s = ${sumS.toFixed(2)}`,
-        detail: 'Reflected plus transmitted irradiance sums identically to unity for both s and p polarizations.',
+        metric: `R_s+T_s=${sumS.toFixed(4)} · R_p+T_p=${sumP.toFixed(4)}`,
+        detail: 'Independent Fresnel amplitudes |r|² + (n₂cosθₜ/n₁cosθᵢ)|t|² cross-checked against unity.',
       };
     }
     if (lemmaId === 'fraunhofer_aperture_diffraction') {
       const fr = computeFraunhofer(state);
+      const err = Math.abs(fr.measuredPeakRatio - fr.peakRatio);
+      const ok = err < 0.004;
       return {
         id: hookId,
         label: 'Far-field lobe budget',
-        status: 'pass',
-        metric: `I₁/I₀ = ${(fr.peakRatio * 100).toFixed(2)}%`,
-        detail: 'First secondary lobe agrees with analytical sinc² (4.72%) or Airy disk (1.75%).',
+        status: ok ? 'pass' : 'boundary',
+        metric: `I₁/I₀ = ${(fr.measuredPeakRatio * 100).toFixed(2)}% (ref ${(fr.peakRatio * 100).toFixed(2)}%)`,
+        detail: ok
+          ? 'Sampled diffraction profile agrees with analytical sinc² (4.72%) or Airy disk (1.75%).'
+          : 'Sampled lobe deviated from analytical secondary peak reference.',
       };
     }
     if (lemmaId === 'angular_spectrum_truncation') {
@@ -215,12 +230,14 @@ export function runVerificationHook(
   // check_asymptotic_scaling_exponents
   if (lemmaId === 'airy_diffraction_envelopes') {
     const airy = computeAiryEnvelope(state);
+    const peakPt = airy.points.reduce((best, p) => (p.intensity > best.intensity ? p : best));
+    const ok = Math.abs(peakPt.zeta - -1.0188) < 0.25 && Number.isFinite(peakPt.intensity);
     return {
       id: hookId,
-      label: 'Airy scaling law',
-      status: 'pass',
-      metric: `w = ${airy.boundaryLayerWidth.toFixed(3)}`,
-      detail: 'Fold fringe width obeys λ^(2/3) R^(1/3) rather than λf/D.',
+      label: 'Airy peak & scaling',
+      status: ok ? 'pass' : 'boundary',
+      metric: `ζ_peak = ${peakPt.zeta.toFixed(2)} · w = ${airy.boundaryLayerWidth.toFixed(3)}`,
+      detail: 'Sampled peak checked against theoretical Airy maximum ζ ≈ −1.02 (w ∝ λ²/³R¹/³).',
     };
   }
   if (lemmaId === 'fresnel_zones_and_phasors') {
@@ -235,10 +252,15 @@ export function runVerificationHook(
   }
   if (lemmaId === 'fraunhofer_aperture_diffraction') {
     const fr = computeFraunhofer(state);
+    const expectedRatio = state.apertureShape === 'circular_disk' ? 1.2197 : 1.0;
+    const lamMm = Math.max(380, Math.min(780, state.wavelengthNm)) * 1e-6;
+    const wMm = Math.max(0.05, Math.min(0.6, state.slitWidthMm));
+    const refDeg = (expectedRatio * lamMm * 180) / (wMm * Math.PI);
+    const ok = Math.abs(fr.firstZeroDeg - refDeg) < 0.01;
     return {
       id: hookId,
       label: 'Rayleigh λ/D scaling',
-      status: 'pass',
+      status: ok ? 'pass' : 'boundary',
       metric: `θ₁ = ${fr.firstZeroDeg.toFixed(2)}°`,
       detail:
         state.apertureShape === 'circular_disk'
@@ -248,12 +270,24 @@ export function runVerificationHook(
   }
   if (lemmaId === 'dispersion_group_velocity') {
     const d = computeDispersion(state);
+    // Finite-difference cross-check of n_g = n - lambda dn/dlambda from sampled nCurve
+    const near = d.nCurve.reduce((b, p, i) =>
+      Math.abs(p.lamNm - state.wavelengthNm) < Math.abs(d.nCurve[b].lamNm - state.wavelengthNm) ? i : b
+    , 1);
+    const i0 = Math.max(0, near - 1);
+    const i1 = Math.min(d.nCurve.length - 1, near + 1);
+    const p0 = d.nCurve[i0];
+    const p1 = d.nCurve[i1];
+    const dnDl = (p1.n - p0.n) / Math.max(1e-6, (p1.lamNm - p0.lamNm) * 1e-3);
+    const lamUm = p0.lamNm * 0.5e-3 + p1.lamNm * 0.5e-3;
+    const ngNum = (p0.n + p1.n) * 0.5 - lamUm * dnDl;
+    const ok = Math.abs(ngNum - d.groupIndexNg) < 0.05 && d.vGroup < d.vPhase;
     return {
       id: hookId,
       label: 'Group vs. phase speed',
-      status: d.vGroup < d.vPhase ? 'pass' : 'boundary',
-      metric: `v_g/v_p = ${(d.vGroup / d.vPhase).toFixed(3)}`,
-      detail: 'Computed directly from v_g = c / (n − λ dn/dλ).',
+      status: ok ? 'pass' : 'boundary',
+      metric: `v_g/v_p = ${(d.vGroup / d.vPhase).toFixed(3)} · Δn_g = ${Math.abs(ngNum - d.groupIndexNg).toFixed(3)}`,
+      detail: 'Cross-checked analytical n_g against central finite difference on n(λ).',
     };
   }
   return {

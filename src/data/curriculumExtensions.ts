@@ -31,7 +31,7 @@ export const NEW_LEMMAS: Record<
     verificationChecks: ['check_snell_and_eikonal_continuity'],
     diagnosticTitle: 'Refractive Index Profile n(r)',
     diagnosticFormulaLatex: 'L = n(r)\\,r\\sin\\phi = \\text{const}',
-    canvasHint: 'Switch profile families to compare Luneburg focus, Maxwell fisheye, and GRIN ducts.',
+    canvasHint: 'Switch profile families: Luneburg focuses parallel beams; Maxwell fisheye images P₀(−1,0) onto P₁(+1,0).',
     controls: [
       {
         key: 'grinProfileFamily',
@@ -40,7 +40,7 @@ export const NEW_LEMMAS: Record<
         type: 'select',
         options: [
           {value: 'luneburg_lens', label: 'Luneburg lens'},
-          {value: 'maxwell_fisheye', label: 'Maxwell fisheye'},
+          {value: 'maxwell_fisheye', label: 'Maxwell fisheye (point source)'},
           {value: 'parabolic_grin', label: 'Parabolic GRIN duct'},
           {value: 'power_law_cladding', label: 'Power-law cladding'},
         ],
@@ -48,7 +48,7 @@ export const NEW_LEMMAS: Record<
       {
         key: 'launchImpactParameter',
         labelLatex: 'b',
-        labelText: 'Launch impact',
+        labelText: 'Launch impact / fan angle',
         type: 'slider',
         min: 0.05,
         max: 0.92,
@@ -57,7 +57,7 @@ export const NEW_LEMMAS: Record<
       {
         key: 'indexGradientAlpha',
         labelLatex: '\\alpha',
-        labelText: 'Gradient strength',
+        labelText: 'Gradient strength (exact at 0.20)',
         type: 'slider',
         min: -0.35,
         max: 0.85,
@@ -94,7 +94,7 @@ export const NEW_LEMMAS: Record<
         title: 'Luneburg exact focus',
         summary: 'Collimated rays entering $n(r) = \\sqrt{2 - r^2}$ converge cleanly onto the opposite rim.',
         formulaLatex: 'n(r) = \\sqrt{2 - r^2}',
-        probePatch: {grinProfileFamily: 'luneburg_lens', launchImpactParameter: 0.72},
+        probePatch: {grinProfileFamily: 'luneburg_lens', launchImpactParameter: 0.72, indexGradientAlpha: 0.2},
       },
       {
         id: 'caustic',
@@ -254,7 +254,7 @@ export const NEW_LEMMAS: Record<
     verificationChecks: ['check_energy_flux_conservation'],
     diagnosticTitle: 'Propagated Spatial Profile |E(x, z)|²',
     diagnosticFormulaLatex: '|k_x|/k \\le 1 \\;(\\text{prop.}), \\; >1 \\;(\\text{evan.})',
-    canvasHint: 'Lower the cutoff ratio k_cut/k below 1 to watch diffraction broaden and ring.',
+    canvasHint: 'Lower cutoff ratio k_cut/k below 1 or lengthen λ for a fixed waist w₀ ≈ 0.19 µm to broaden the beam.',
     controls: [
       {
         key: 'cutoffFrequencyRatio',
@@ -401,7 +401,7 @@ export const NEW_LEMMAS: Record<
     invariants: [
       {
         title: 'Descartes stationary deflection',
-        detail: 'For $p \\ge 2$, the extremum satisfies $\\cos\\theta_r = p\\cos\\theta_i$, yielding the exact impact angle.',
+        detail: 'For $p \\ge 2$, the extremum satisfies $n\\cos\\theta_r = p\\cos\\theta_i$, yielding the exact impact angle.',
         formulaLatex: '\\cos^2\\theta_i = \\frac{n^2 - 1}{p^2 - 1}',
       },
       {
@@ -461,11 +461,11 @@ export const NEW_LEMMAS: Record<
     index: 18,
     shortTab: 'Spherical Horn',
     title: 'Spherical Aberration Caustic Horn',
-    subtitle: 'Longitudinal ρ² shift, transverse ρ³ blur, and marginal focus apex',
+    subtitle: 'Longitudinal ρ² shift, transverse ρ³ blur, and paraxial focus cusp tip',
     statementLatex:
       '\\Delta z_{\\text{LSA}}(\\rho) \\propto W_{040}\\,\\rho^2, \\qquad \\Delta y_{\\text{TSA}}(\\rho) \\propto W_{040}\\,\\rho^3',
     statementProse:
-      'In an uncorrected lens or spherical mirror with $W_{040} \\neq 0$, outer marginal rays bend too steeply and cross the optical axis ahead of paraxial rays. Their mutual intersections trace a rotationally symmetric horn-shaped caustic whose sharp tip sits at the marginal focus.',
+      'In an uncorrected lens or spherical mirror with $W_{040} \\neq 0$, outer marginal rays bend too steeply and cross the optical axis ahead of paraxial rays. Their mutual intersections trace a rotationally symmetric horn-shaped caustic whose sharp cusp tip sits at the **paraxial focus**, flaring outward toward the marginal rays.',
     defaultOverlays: {
       rays: true,
       wavefronts: false,

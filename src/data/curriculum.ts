@@ -211,15 +211,15 @@ const BASE_LEMMAS: Record<
       {
         id: 'caustic',
         title: 'Conjugate caustic',
-        summary: 'Receiver lands right on $z_c$; $\\delta^2 S = 0$ and neighboring paths arrive in phase.',
-        formulaLatex: 'z_{\\text{obs}} = z_c,\\; \\delta^2 S = 0',
-        probePatch: {receiverZ: 1.19, interfaceCurvatureKappa: 0.35, indexGradientAlpha: 0.2, pathPerturbation: 0.6},
+        summary: 'Receiver lands right on $z_c = \\pi/g$; $\\delta^2 S \\approx 0$ and neighboring paths arrive nearly in phase.',
+        formulaLatex: 'z_{\\text{obs}} + 0.85 = z_c,\\; \\delta^2 S \\approx 0',
+        probePatch: {receiverZ: 1.36, interfaceCurvatureKappa: 0.35, indexGradientAlpha: 0.2, pathPerturbation: 0.6},
       },
       {
         id: 'grazing',
         title: 'Post-conjugate saddle',
-        summary: 'Beyond the conjugate focus, $\\delta^2 S < 0$ so curved trial paths become shorter.',
-        formulaLatex: 'z_{\\text{obs}} > z_c,\\; \\delta^2 S < 0',
+        summary: 'Beyond the conjugate focus, $\\delta^2 S < 0$ so curved trial paths have shorter integrated OPL.',
+        formulaLatex: 'x_{\\text{target}} > z_c,\\; \\delta^2 S < 0',
         probePatch: {receiverZ: 1.95, interfaceCurvatureKappa: 0.55, indexGradientAlpha: 0.35, pathPerturbation: 0.55},
       },
     ],
@@ -479,12 +479,12 @@ const BASE_LEMMAS: Record<
     chapterId: 'huygens_and_diffraction_envelopes',
     index: 8,
     shortTab: 'Fresnel & Cornu',
-    title: 'Fresnel Half-Period Zones & Cornu Spiral',
-    subtitle: 'Alternating phasor folding, Arago-Poisson spot, and zone-plate gain',
+    title: 'Fresnel Half-Period Zones & Phasor Spirals',
+    subtitle: 'Circular zone interference (4, 0, 4, 0), Arago-Poisson spot, zone plates, and 1D Cornu edge',
     statementLatex:
-      'C(w) = \\int_0^w \\cos\\!\\left(\\tfrac{\\pi}{2} t^2\\right)\\mathrm{d}t, \\qquad S(w) = \\int_0^w \\sin\\!\\left(\\tfrac{\\pi}{2} t^2\\right)\\mathrm{d}t',
+      'E_{\\text{circ}}(0, N) = 1 - e^{(i\\pi - \\alpha)N}, \\qquad C(w) + iS(w) = \\int_0^w e^{i\\frac{\\pi}{2}t^2}\\,\\mathrm{d}t',
     statementProse:
-      'Divide a wavefront into annular rings whose optical paths to observation point $P$ increase by $\\lambda/2$ per ring. Neighboring rings arrive $\\pi$ out of phase, folding the resultant amplitude vector into a converging Cornu spiral approaching $(\\pm\\frac{1}{2}, \\pm\\frac{1}{2})$.',
+      'For **circular apertures, disks, and zone plates**, annular half-period rings add in alternating phase along a circular phasor spiral converging to $E_0 = 1$, giving on-axis intensities $I/I_0 \\approx 4, 0, 4, 0$ for $N = 1, 2, 3, 4$ open zones. The **Cornu spiral** $(C(w), S(w))$ applies specifically to **1D straight edges and slits**, where the half-plane mode gives $I/I_0 = 0.25$ at the shadow edge.',
     defaultOverlays: {
       rays: false,
       wavefronts: true,
@@ -494,9 +494,9 @@ const BASE_LEMMAS: Record<
       multiplicityHeatmap: false,
     },
     verificationChecks: ['check_asymptotic_scaling_exponents'],
-    diagnosticTitle: 'Cornu Phasor Spiral',
-    diagnosticFormulaLatex: '\\mathbf{E}(w) = C(w)\\,\\hat{\\mathbf{x}} + S(w)\\,\\hat{\\mathbf{y}}',
-    canvasHint: 'Switch obstruction modes to compare open apertures, opaque disks, and zone plates.',
+    diagnosticTitle: 'Zone Phasor / Cornu Spiral',
+    diagnosticFormulaLatex: 'E_{\\text{circ}}(N) \\;\\text{vs.}\\; C(w) + iS(w)',
+    canvasHint: 'Switch obstruction modes to compare circular zone phasors against the 1D Cornu straight edge.',
     controls: [
       {
         key: 'fresnelZones',
@@ -930,11 +930,11 @@ const BASE_LEMMAS: Record<
     index: 14,
     shortTab: 'Evolute Duality',
     title: 'Evolute-Involute Duality',
-    subtitle: 'Normal-incidence caustics equal the evolute of the reflecting curve',
+    subtitle: 'Conformal normal-wavefront caustics equal the evolute of the reflecting curve',
     statementLatex:
       '\\mathbf{C}(u) = \\mathbf{\\Gamma}(u) + \\frac{1}{\\kappa(u)}\\,\\hat{\\mathbf{n}}(u), \\qquad \\Delta s_{\\text{evolute}} = |R_2 - R_1|',
     statementProse:
-      'For normal incidence on a smooth planar curve $\\Gamma$, every reflected ray retraces the surface normal. The locus of centers of curvature—the evolute of $\\Gamma$—is therefore the exact caustic. Conversely, smooth wavefronts unwind from the caustic like involute curves.',
+      'When an incoming **curved wavefront conforms to the reflector** so every ray strikes along the local surface normal ($\\hat{\\mathbf{k}}_{\\text{in}} = -\\hat{\\mathbf{n}}$ everywhere, *not* a flat parallel axial beam), every reflected ray retraces the normal. The locus of centers of curvature—the evolute—is then the exact caustic. By contrast, a flat parallel beam along the axis strikes a parabolic mirror obliquely and focuses to a single point $(f, 0)$, whereas the parabola’s evolute is a semicubical curve with its cusp at $(2f, 0)$.',
     defaultOverlays: {
       rays: true,
       wavefronts: false,
@@ -946,7 +946,7 @@ const BASE_LEMMAS: Record<
     verificationChecks: ['check_snell_and_eikonal_continuity'],
     diagnosticTitle: 'Curvature κ(u) Along Reflector',
     diagnosticFormulaLatex: '\\kappa(u) = \\frac{x\'y\'\' - y\'x\'\'}{(x\'^2 + y\'^2)^{3/2}}',
-    canvasHint: 'Set θᵢ = 0° for exact evolute duality; tilt θᵢ to see reflected rays peel away.',
+    canvasHint: 'Set δθ = 0° for a conformal normal wavefront (exact evolute); tilt δθ to detach rays.',
     controls: [
       {
         key: 'curvatureModulation',
@@ -959,8 +959,8 @@ const BASE_LEMMAS: Record<
       },
       {
         key: 'incidenceAngleDeg',
-        labelLatex: '\\theta_i',
-        labelText: 'Incidence angle',
+        labelLatex: '\\delta\\theta',
+        labelText: 'Deviation from normal',
         type: 'slider',
         min: -45,
         max: 45,
@@ -991,22 +991,22 @@ const BASE_LEMMAS: Record<
     ],
     derivationSteps: [
       {
-        label: 'Why normals trace the evolute',
+        label: 'Why conformal normals trace the evolute',
         explanation:
-          'At normal incidence, incoming and outgoing rays overlap the inward normal $\\hat{\\mathbf{n}}(u)$. Neighboring normals cross at the center of the osculating circle, located distance $R(u) = 1/\\kappa(u)$ along $\\hat{\\mathbf{n}}(u)$.',
+          'When each ray strikes locally perpendicular to $\\Gamma$ (for example, waves emitted from an involute wavefront or from the center of a circle), incoming and outgoing rays follow $\\hat{\\mathbf{n}}(u)$. Neighboring normals cross at the center of the osculating circle, located distance $R(u) = 1/\\kappa(u)$ along $\\hat{\\mathbf{n}}(u)$.',
       },
       {
-        label: 'Departure under oblique incidence',
+        label: 'Why a parallel axial beam does not trace the evolute',
         explanation:
-          'When the beam tilts by $\\theta_i \\neq 0$, reflected rays deviate by $2\\theta_i$ relative to the normal congruence (dashed lines), so the true caustic separates from the geometric evolute of the mirror.',
+          'A flat parallel beam hits a curved mirror obliquely everywhere except at the vertex. For a parabola $x = y^2/(4f)$, parallel rays focus stigmatically to $(f, 0)$, completely distinct from the parabola’s evolute $27 f y^2 = 4(x - 2f)^3$ whose cusp lies at $(2f, 0)$.',
       },
     ],
     regimes: [
       {
         id: 'paraxial',
-        title: 'Normal incidence',
-        summary: 'Exact duality: reflected rays lie strictly tangent to the evolute curve.',
-        formulaLatex: '\\theta_i = 0^\\circ',
+        title: 'Normal wavefront',
+        summary: 'Exact duality: rays with $\\delta\\theta = 0^\\circ$ relative to $\\hat{\\mathbf{n}}$ graze the evolute.',
+        formulaLatex: '\\delta\\theta = 0^\\circ',
         probePatch: {incidenceAngleDeg: 0, curvatureModulation: 0.14},
       },
       {
@@ -1018,18 +1018,18 @@ const BASE_LEMMAS: Record<
       },
       {
         id: 'grazing',
-        title: 'Oblique departure',
-        summary: 'Large tilt breaks direct evolute equivalence for reflected rays.',
-        formulaLatex: '\\theta_i = 34^\\circ',
+        title: 'Normal tilt departure',
+        summary: 'Rotating rays away from the local normal detaches the reflected caustic from the evolute.',
+        formulaLatex: '\\delta\\theta = 34^\\circ',
         probePatch: {incidenceAngleDeg: 34, curvatureModulation: 0.14},
       },
     ],
     useCases: [
-      'Sketching caustics of non-circular mirrors quickly from local maxima and minima of surface curvature.',
+      'Sketching normal-congruence caustics quickly from local maxima and minima of surface curvature.',
       'Connecting mirror surface-figure ripple tolerances directly to focal cusp formation.',
     ],
     pitfalls: [
-      'Applying the evolute theorem directly to oblique collimated beams without transforming the incoming wavefront first.',
+      'Claiming a flat parallel axial beam strikes a curved mirror at normal incidence—it does not.',
     ],
   },
 

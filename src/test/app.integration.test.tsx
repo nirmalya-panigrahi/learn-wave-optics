@@ -138,7 +138,7 @@ describe('Optica integration flows', () => {
     await user.click(within(desktopNav).getByRole('button', {name: 'Anisotropic'}));
     expect(screen.getByRole('heading', {level: 1, name: /Uniaxial Double Refraction/i})).toBeInTheDocument();
     expect(screen.getByText(/Physics cross-checks/i)).toBeInTheDocument();
-    expect(screen.getByText(/Tangential kₜ continuity/i)).toBeInTheDocument();
+    expect(screen.getByText(/Index-surface residual/i)).toBeInTheDocument();
     expect(screen.getByText(/Poynting flux direction/i)).toBeInTheDocument();
 
     // Switch to Dispersion tab inside Anisotropic chapter

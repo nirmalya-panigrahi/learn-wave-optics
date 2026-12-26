@@ -25,29 +25,35 @@ export function computeGrinTrajectories(state: OpticalState): GrinResult {
   const bProbe = clamp(state.launchImpactParameter, 0.05, 0.92);
   const alpha = clamp(state.indexGradientAlpha, -0.35, 0.85);
   const gStrength = clamp(0.95 + 0.65 * alpha, 0.45, 1.55);
+  // Perturbs exact radial lens focusing around default alpha = 0.20 (gamma = 1.00)
+  const gamma = clamp(1 + (alpha - 0.2) * 0.85, 0.45, 1.55);
 
   const indexAndGrad = (x: number, y: number): {n: number; gx: number; gy: number} => {
     const r2 = x * x + y * y;
     const r = Math.sqrt(r2);
     if (family === 'maxwell_fisheye') {
-      // n(r) = n0 / (1 + r^2)
-      const denom = 1 + r2;
+      // Exact Maxwell fisheye at gamma = 1: n(r) = 2 / (1 + gamma * r^2)
+      const denom = 1 + gamma * r2;
       const n = 2 / denom;
-      const factor = (-4 / (denom * denom));
+      const factor = (-4 * gamma) / (denom * denom);
       return {n, gx: factor * x, gy: factor * y};
     }
     if (family === 'luneburg_lens') {
-      // Inside unit disk: n(r) = sqrt(2 - r^2), outside n = 1
+      // Inside unit disk: exact Luneburg at gamma = 1: n(r) = sqrt(1 + gamma*(1 - r^2))
       if (r2 >= 1) return {n: 1, gx: 0, gy: 0};
-      const n = Math.sqrt(Math.max(1e-4, 2 - r2));
-      return {n, gx: -x / n, gy: -y / n};
+      const n = Math.sqrt(Math.max(1e-4, 1 + gamma * (1 - r2)));
+      return {n, gx: (-gamma * x) / n, gy: (-gamma * y) / n};
     }
     if (family === 'power_law_cladding') {
       const rNorm = clamp(r / 1.05, 0, 2);
       if (rNorm >= 1) return {n: 1.05, gx: 0, gy: 0};
-      const g = 0.42;
-      const n = 1.5 * Math.sqrt(Math.max(0.4, 1 - g * Math.pow(rNorm, 3)));
-      const dndr = r > 1e-4 ? (1.5 * -0.5 * g * 3 * rNorm * rNorm) / (1.05 * Math.sqrt(Math.max(0.4, 1 - g * Math.pow(rNorm, 3)))) : 0;
+      const g = clamp(0.32 + 0.4 * alpha, 0.15, 0.72);
+      const radTerm = Math.max(0.4, 1 - g * Math.pow(rNorm, 3));
+      const n = 1.5 * Math.sqrt(radTerm);
+      const dndr =
+        r > 1e-4
+          ? (1.5 * -0.5 * g * 3 * rNorm * rNorm) / (1.05 * Math.sqrt(radTerm))
+          : 0;
       return {n, gx: r > 1e-4 ? (dndr * x) / r : 0, gy: r > 1e-4 ? (dndr * y) / r : 0};
     }
     // Parabolic GRIN duct: n^2(y) = n0^2 (1 - g^2 y^2)
@@ -57,25 +63,32 @@ export function computeGrinTrajectories(state: OpticalState): GrinResult {
   };
 
   const rays: GrinRay[] = [];
-  const launchHeights = [-bProbe, -bProbe * 0.55, 0, bProbe * 0.55, bProbe];
-  const isRadial = family === 'maxwell_fisheye' || family === 'luneburg_lens';
+  const isFisheye = family === 'maxwell_fisheye';
+  const isRadial = isFisheye || family === 'luneburg_lens';
+  const launchParams = [-bProbe, -bProbe * 0.55, 0, bProbe * 0.55, bProbe];
 
-  launchHeights.forEach((y0, idx) => {
-    let x = isRadial ? -1.35 : -1.5;
-    let y = y0;
+  launchParams.forEach((param, idx) => {
+    // Maxwell fisheye launches a fan of rays from point source (-1, 0) to demonstrate
+    // exact stigmatic imaging onto the diametrically opposite point (+1, 0).
+    let x = isFisheye ? -1.0 : isRadial ? -1.35 : -1.5;
+    let y = isFisheye ? 0.0 : param;
     const init = indexAndGrad(x, y);
-    let px = init.n; // optical momentum p = n * dr/ds
-    let py = 0;
+    const theta0 = isFisheye ? param * 1.15 : 0;
+    let px = init.n * Math.cos(theta0);
+    let py = init.n * Math.sin(theta0);
 
-    const L0 = isRadial ? x * py - y * px : init.n; // Bouguer invariant or translational invariant
+    const L0 = isRadial ? x * py - y * px : init.n;
     let maxDrift = 0;
     const pts: Point2D[] = [{x, y}];
-    const ds = 0.032;
+    const ds = isFisheye ? 0.02 : 0.032;
+    const maxSteps = isFisheye ? 220 : 110;
 
-    for (let step = 0; step < 110; step++) {
+    for (let step = 0; step < maxSteps; step++) {
+      const prevX = x;
+      const prevY = y;
       const {n, gx, gy} = indexAndGrad(x, y);
       const invN = 1 / Math.max(0.2, n);
-      // Simple symplectic-like midpoint step on optical Hamiltonian
+      // Symplectic midpoint step on optical Hamiltonian
       const xMid = x + 0.5 * ds * px * invN;
       const yMid = y + 0.5 * ds * py * invN;
       const mid = indexAndGrad(xMid, yMid);
@@ -92,13 +105,20 @@ export function computeGrinTrajectories(state: OpticalState): GrinResult {
       if (isRadial) {
         maxDrift = Math.max(maxDrift, Math.abs(curL - L0));
       }
+
+      if (isFisheye && step > 10 && prevX < 1.0 && x >= 1.0) {
+        const frac = (1.0 - prevX) / Math.max(1e-6, x - prevX);
+        pts.push({x: 1.0, y: prevY + frac * (y - prevY)});
+        break;
+      }
+
       pts.push({x, y});
       if (x > 1.6 || Math.abs(y) > 1.55) break;
     }
 
     const trapped = Math.abs(pts[pts.length - 1].y) <= 1.25;
     rays.push({
-      launchY: y0,
+      launchY: y,
       points: pts,
       bouguerDrift: maxDrift,
       trapped,
@@ -114,8 +134,8 @@ export function computeGrinTrajectories(state: OpticalState): GrinResult {
   }
 
   const labelMap = {
-    maxwell_fisheye: 'Maxwell fisheye: n(r) = 2 / (1 + r²)',
-    luneburg_lens: 'Luneburg lens: n(r) = √(2 - r²)',
+    maxwell_fisheye: `Maxwell fisheye: n(r) = 2 / (1 + ${gamma.toFixed(2)}r²)`,
+    luneburg_lens: `Luneburg lens: n(r) = √(1 + ${gamma.toFixed(2)}(1 - r²))`,
     parabolic_grin: 'Parabolic duct: n²(y) = n₀²(1 - g²y²)',
     power_law_cladding: 'Power-law core + uniform cladding',
   };
@@ -192,8 +212,11 @@ export interface AngularSpectrumResult {
  */
 export function computeAngularSpectrum(state: OpticalState): AngularSpectrumResult {
   const cutoff = clamp(state.cutoffFrequencyRatio, 0.2, 2.0);
-  const zLam = clamp(state.propagationDistanceZ, 0.1, 4.0);
-  const sigma = 0.35; // Narrow source waist in wavelengths -> broad angular spectrum
+  const lamUm = clamp(state.wavelengthNm, 380, 780) * 1e-3;
+  // Physical source waist w0 = 0.1925 um -> sigma = w0 / lambda = 0.35 at 550 nm.
+  // Shorter wavelengths produce narrower angular spectra (more propagating energy).
+  const sigma = 0.1925 / lamUm;
+  const zLam = clamp(state.propagationDistanceZ, 0.1, 4.0) * (0.55 / lamUm);
 
   const spectrum: {kxOverK: number; amplitude: number; transmitted: number; evanescent: boolean}[] = [];
   let energyIn = 0;
@@ -322,7 +345,7 @@ export function computeRainbowOrder(state: OpticalState): RainbowResult {
       curAng -= stepAlpha;
       pts.push({x: Math.cos(curAng), y: Math.sin(curAng)});
     }
-    const exitAng = curAng - (PI / 2 - thI);
+    const exitAng = curAng - thI;
     const last = pts[pts.length - 1];
     pts.push({x: last.x + Math.cos(exitAng) * 1.4, y: last.y + Math.sin(exitAng) * 1.4});
 
@@ -490,9 +513,12 @@ export function computeUniaxialWalkoff(state: OpticalState): UniaxialWalkoffResu
   const thSE = Math.atan2(dFdkT, dFdkZ);
   const walkoffAngleDeg = radToDeg(thSE - thKE);
 
-  // Tangential phase-matching check: k_t(air) vs n_eff * sin(theta_kE)
-  const nEff = Math.hypot(kt, kzE);
-  const tangentialMatchError = Math.abs(kt - nEff * Math.sin(thKE));
+  // Independent index-surface residual check: (kx'/nE)^2 + (kz'/nO)^2 - 1 = 0
+  // and orthogonality check of Poynting vector to ellipse tangent.
+  const kzP = kzE * cosC + kt * sinC;
+  const kxP = -kzE * sinC + kt * cosC;
+  const dispersionResidual = Math.abs(kxP * kxP * invE2 + kzP * kzP * invO2 - 1);
+  const tangentialMatchError = dispersionResidual;
 
   // Build index surface ellipses centered at origin for plot visualization
   const ordinaryEllipse: Point2D[] = [];

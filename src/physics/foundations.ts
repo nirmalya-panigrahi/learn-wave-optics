@@ -47,15 +47,20 @@ export function computeFresnelReflection(state: OpticalState): FresnelReflection
     const cosT = Math.sqrt(Math.max(0, 1 - sinT * sinT));
     const rsAmp = (n1 * cosI - n2 * cosT) / Math.max(1e-6, n1 * cosI + n2 * cosT);
     const rpAmp = (n2 * cosI - n1 * cosT) / Math.max(1e-6, n2 * cosI + n1 * cosT);
+    const tsAmp = (2 * n1 * cosI) / Math.max(1e-6, n1 * cosI + n2 * cosT);
+    const tpAmp = (2 * n1 * cosI) / Math.max(1e-6, n2 * cosI + n1 * cosT);
+    const fluxFactor = (n2 * cosT) / Math.max(1e-6, n1 * cosI);
     const rS = clamp(rsAmp * rsAmp, 0, 1);
     const rP = clamp(rpAmp * rpAmp, 0, 1);
+    const tS = fluxFactor * tsAmp * tsAmp;
+    const tP = fluxFactor * tpAmp * tpAmp;
     return {
       isTir: false,
       thT: radToDeg(Math.asin(clamp(sinT, 0, 1))),
       rS,
       rP,
-      tS: 1 - rS,
-      tP: 1 - rP,
+      tS,
+      tP,
       phiS: n2 > n1 ? 180 : 0,
       phiP: rpAmp < 0 ? 180 : 0,
     };
@@ -91,74 +96,109 @@ export interface AbcdResult {
   magnification: number | null;
   matrix: [[number, number], [number, number]];
   determinant: number;
+  cavityMatrix: [[number, number], [number, number]];
+  cavityDet: number;
+  cavityTraceSum: number;
   stabilityParam: number;
   isStableCavity: boolean;
   rayTraces: Point2D[][];
+  virtualRayExtensions: Point2D[][];
   cavityTrace: {x: number; y: number}[];
 }
 
 /**
  * Computes thin-lens imaging & 2x2 ABCD ray-transfer matrix for a symmetric
  * optical resonator / lens pair (spacing L, focal length f), tracking det(M)=1
- * and resonator stability 0 <= (1 - L/2f)^2 <= 1.
+ * and exact full round-trip resonator stability 0 <= (1 - L/2f)^2 <= 1.
  */
 export function computeAbcdMatrix(state: OpticalState): AbcdResult {
   const f = clamp(state.focalLengthF, 0.4, 2.5);
-  const sObj = clamp(state.sourceDistance * 0.25, 0.35, 3.2);
-  const L = clamp(state.cavitySpacingL, 0.5, 4.0);
+  const sObj = clamp(state.sourceDistance * 0.25, 0.35, 3.0);
+  const L = clamp(state.cavitySpacingL, 0.5, 4.5);
 
   const invSImg = 1 / f - 1 / sObj;
   const sImg = Math.abs(invSImg) > 1e-3 ? 1 / invSImg : null;
   const magnification = sImg !== null ? -sImg / sObj : null;
 
-  // Single-lens imaging matrix M = T(s_img) * L(f) * T(s_obj)
-  // For round-trip cavity (two lenses f separated by L):
+  // Symmetric cavity stability parameter g = 1 - L / (2f)
   const g = 1 - L / (2 * f);
   const stabilityParam = g * g;
   const isStableCavity = stabilityParam >= 0 && stabilityParam <= 1;
 
-  // Thin-lens matrix L(f) * T(sObj)
+  // Thin-lens imaging matrix L(f) * T(sObj)
   const A = 1;
   const B = sObj;
   const C = -1 / f;
   const D = 1 - sObj / f;
   const determinant = A * D - B * C;
 
-  // Build principal ray traces for thin-lens diagram (lens at x = 0)
+  // Principal ray traces for thin-lens diagram (lens at x = 0, object at exact xObj = -sObj)
   const hObj = 0.55 * clamp(state.apertureRadius, 0.35, 1.0);
-  const xObj = -Math.min(1.65, sObj);
-  const xImg = sImg !== null ? clamp(sImg, -2.0, 2.1) : 2.1;
-  const hImg = sImg !== null ? clamp(-hObj * (sImg / sObj), -1.1, 1.1) : 0;
+  const xObj = -sObj;
+  const xEnd = 3.2;
 
-  const rayTraces: Point2D[][] = [
-    // Parallel ray -> refracts through back focus
-    [
-      {x: xObj, y: hObj},
-      {x: 0, y: hObj},
-      {x: 2.1, y: hObj * (1 - 2.1 / f)},
-    ],
-    // Chief ray through vertex -> undeviated
-    [
-      {x: xObj, y: hObj},
-      {x: 0, y: 0},
-      {x: 2.1, y: (-hObj / Math.abs(xObj)) * 2.1},
-    ],
-    // Focal ray -> emerges parallel
-    [
-      {x: xObj, y: hObj},
-      {x: 0, y: Math.abs(xObj - (-f)) > 0.05 ? hObj * (-f) / (xObj + f) : hObj},
-      {x: 2.1, y: Math.abs(xObj - (-f)) > 0.05 ? hObj * (-f) / (xObj + f) : hObj},
-    ],
+  const parallelRay: Point2D[] = [
+    {x: xObj, y: hObj},
+    {x: 0, y: hObj},
+    {x: xEnd, y: hObj * (1 - xEnd / f)},
   ];
+  const chiefRay: Point2D[] = [
+    {x: xObj, y: hObj},
+    {x: 0, y: 0},
+    {x: xEnd, y: (-hObj / sObj) * xEnd},
+  ];
+  // Line from (-sObj, hObj) through (-f, 0) intersects the lens x = 0 at y = hObj * f / (xObj + f)
+  const atFocus = Math.abs(xObj + f) <= 0.04;
+  const yFocalAtLens = atFocus ? hObj : (hObj * f) / (xObj + f);
+  const focalRay: Point2D[] = atFocus
+    ? [
+        {x: xObj, y: hObj},
+        {x: 0, y: hObj},
+        {x: xEnd, y: hObj},
+      ]
+    : [
+        {x: xObj, y: hObj},
+        {x: 0, y: yFocalAtLens},
+        {x: xEnd, y: yFocalAtLens},
+      ];
 
-  // Round-trip stability trace heights over 14 passes
+  const rayTraces: Point2D[][] = [parallelRay, chiefRay, focalRay];
+
+  // Virtual image dashed back-extensions when object lies inside focal point (sImg < 0)
+  const virtualRayExtensions: Point2D[][] = [];
+  if (sImg !== null && sImg < 0) {
+    const hImg = -hObj * (sImg / sObj);
+    virtualRayExtensions.push(
+      [
+        {x: 0, y: hObj},
+        {x: sImg, y: hImg},
+      ],
+      [
+        {x: 0, y: 0},
+        {x: sImg, y: hImg},
+      ]
+    );
+    if (!atFocus) {
+      virtualRayExtensions.push([
+        {x: 0, y: yFocalAtLens},
+        {x: sImg, y: hImg},
+      ]);
+    }
+  }
+
+  // Full round-trip matrix M = H^2 where H = L(f) * T(L) = [[1, L], [-1/f, 1 - L/f]]
+  // M = L(f) * T(L) * L(f) * T(L) gives trace = 4g^2 - 2 and det(M) = 1.
+  const mA = 1 - L / f;
+  const mB = L * (2 - L / f);
+  const mC = (-1 / f) * (2 - L / f);
+  const mD = (1 - L / f) * (1 - L / f) - L / f;
+  const cavityDet = mA * mD - mB * mC;
+  const cavityTraceSum = mA + mD;
+
+  // Round-trip stability trace heights over 14 full round trips
   const cavityTrace: {x: number; y: number}[] = [];
   let y = 0.35;
   let th = 0.05;
-  const mA = 1 - L / f;
-  const mB = L;
-  const mC = -1 / f + L / (f * f) - 1 / f;
-  const mD = 1 - L / f;
   for (let pass = 0; pass <= 14; pass++) {
     cavityTrace.push({x: pass, y: clamp(y, -3.5, 3.5)});
     const yNext = mA * y + mB * th;
@@ -166,8 +206,6 @@ export function computeAbcdMatrix(state: OpticalState): AbcdResult {
     y = yNext;
     th = thNext;
   }
-  void xImg;
-  void hImg;
 
   return {
     f,
@@ -179,9 +217,16 @@ export function computeAbcdMatrix(state: OpticalState): AbcdResult {
       [C, D],
     ],
     determinant,
+    cavityMatrix: [
+      [mA, mB],
+      [mC, mD],
+    ],
+    cavityDet,
+    cavityTraceSum,
     stabilityParam,
     isStableCavity,
     rayTraces,
+    virtualRayExtensions,
     cavityTrace,
   };
 }
@@ -191,6 +236,7 @@ export interface FraunhoferResult {
   firstZeroDeg: number;
   rayleighCriterionDeg: number;
   peakRatio: number;
+  measuredPeakRatio: number;
 }
 
 /**
@@ -242,11 +288,20 @@ export function computeFraunhofer(state: OpticalState): FraunhoferResult {
     profile.push({thetaDeg: deg, intensity});
   }
 
+  // Measure the actual first secondary lobe peak directly from the sampled profile
+  let measuredPeakRatio = 0;
+  for (const pt of profile) {
+    if (pt.thetaDeg > firstZeroDeg && pt.thetaDeg < firstZeroDeg * 2.0) {
+      if (pt.intensity > measuredPeakRatio) measuredPeakRatio = pt.intensity;
+    }
+  }
+
   return {
     profile,
     firstZeroDeg,
     rayleighCriterionDeg: firstZeroDeg,
-    peakRatio: isCirc ? 0.0175 : 0.0472, // 1st secondary maximum ratio
+    peakRatio: isCirc ? 0.0175 : 0.0472, // Analytical 1st secondary maximum
+    measuredPeakRatio,
   };
 }
 

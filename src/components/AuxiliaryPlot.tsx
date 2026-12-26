@@ -161,26 +161,60 @@ export function AuxiliaryPlot({lemmaId, state, title, formulaLatex}: AuxiliaryPl
     } else if (lemmaId === 'fresnel_zones_and_phasors') {
       const res = computeFresnelZones(state);
       drawGrid(pad.t + ph / 2);
-      plotSeries(
-        res.cornuPoints.map((p) => ({x: p.x, y: p.y})),
-        -0.95,
-        0.95,
-        -0.95,
-        0.95,
-        '#0369A1',
-        1.7
-      );
-      // Resultant phasor chord
-      const x1 = pad.l + ((res.activeStart.x + 0.95) / 1.9) * pw;
-      const y1 = pad.t + ph - ((res.activeStart.y + 0.95) / 1.9) * ph;
-      const x2 = pad.l + ((res.activeEnd.x + 0.95) / 1.9) * pw;
-      const y2 = pad.t + ph - ((res.activeEnd.y + 0.95) / 1.9) * ph;
-      ctx.strokeStyle = '#C2410C';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
+      if (res.isCornu) {
+        plotSeries(
+          res.cornuPoints.map((p) => ({x: p.x, y: p.y})),
+          -0.95,
+          0.95,
+          -0.95,
+          0.95,
+          '#0369A1',
+          1.7
+        );
+        const x1 = pad.l + ((res.activeStart.x + 0.95) / 1.9) * pw;
+        const y1 = pad.t + ph - ((res.activeStart.y + 0.95) / 1.9) * ph;
+        const x2 = pad.l + ((res.activeEnd.x + 0.95) / 1.9) * pw;
+        const y2 = pad.t + ph - ((res.activeEnd.y + 0.95) / 1.9) * ph;
+        ctx.strokeStyle = '#C2410C';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.fillStyle = '#475569';
+        ctx.font = '500 10px "IBM Plex Mono", monospace';
+        ctx.fillText('1D Cornu spiral (straight edge)', pad.l + 6, pad.t + 12);
+      } else {
+        const xMax = state.obstructionMode === 'zone_plate' ? Math.max(2.3, res.activeEnd.x * 1.15) : 2.3;
+        const xMin = -0.25;
+        const ySpan = 1.25;
+        plotSeries(
+          res.spiralPoints.map((p) => ({x: p.x, y: p.y})),
+          xMin,
+          xMax,
+          -ySpan,
+          ySpan,
+          '#0369A1',
+          1.6
+        );
+        const toPx = (val: number) => pad.l + ((val - xMin) / (xMax - xMin)) * pw;
+        const toPy = (val: number) => pad.t + ph - ((val + ySpan) / (2 * ySpan)) * ph;
+        // Mark center limit E_open = (1, 0)
+        ctx.fillStyle = '#0F766E';
+        ctx.beginPath();
+        ctx.arc(toPx(1), toPy(0), 3, 0, Math.PI * 2);
+        ctx.fill();
+        // Resultant phasor chord
+        ctx.strokeStyle = '#C2410C';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(toPx(res.activeStart.x), toPy(res.activeStart.y));
+        ctx.lineTo(toPx(res.activeEnd.x), toPy(res.activeEnd.y));
+        ctx.stroke();
+        ctx.fillStyle = '#475569';
+        ctx.font = '500 10px "IBM Plex Mono", monospace';
+        ctx.fillText('Circular zone phasor spiral', pad.l + 6, pad.t + 12);
+      }
     } else if (lemmaId === 'airy_diffraction_envelopes') {
       const res = computeAiryEnvelope(state);
       drawGrid();

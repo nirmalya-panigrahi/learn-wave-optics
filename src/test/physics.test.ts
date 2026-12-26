@@ -4,7 +4,7 @@ import {computeAstigmatismAndComa, computeSeidelSurface, evaluateSeidelW} from '
 import {computeCuspCatastrophe, computeEvoluteDuality, computeFoldCaustic} from '../physics/caustics';
 import {computeAiryEnvelope, computeFresnelZones, computeHuygensEnvelope} from '../physics/huygens';
 import {airyAi, branchColor, clamp, cuspRealRoots, fresnelIntegrals} from '../physics/math';
-import {computeFermatAnalysis, computeMalusDupin} from '../physics/variational';
+import {computeFermatAnalysis, computeMalusDupin, integratePathOpl} from '../physics/variational';
 
 describe('Physics math helpers (Blue & Red Pill)', () => {
   it('evaluates Fresnel integrals approaching (0.5, 0.5) for large w', () => {
@@ -46,13 +46,20 @@ describe('Physics math helpers (Blue & Red Pill)', () => {
 });
 
 describe('Variational & Malus-Dupin engines', () => {
-  it('flips second variation sign across the focal conjugate plane', () => {
-    const before = computeFermatAnalysis({...DEFAULT_OPTICAL_STATE, receiverZ: 0.1});
-    const after = computeFermatAnalysis({...DEFAULT_OPTICAL_STATE, receiverZ: 2.0});
+  it('flips second variation sign across the focal conjugate plane and matches true integrated OPL', () => {
+    const before = computeFermatAnalysis({...DEFAULT_OPTICAL_STATE, receiverZ: 0.1, pathPerturbation: 0.5});
+    const after = computeFermatAnalysis({...DEFAULT_OPTICAL_STATE, receiverZ: 2.0, pathPerturbation: 0.5});
     expect(before.secondVariation).toBeGreaterThan(0);
     expect(before.morseIndex).toBe(0);
     expect(after.secondVariation).toBeLessThan(0);
     expect(after.morseIndex).toBe(1);
+
+    // Drawn trial path integrated directly must match the OPL curve profile
+    const directOpl = integratePathOpl(before.trialPath, before.gradientG);
+    const nearest = before.oplProfile.reduce((best, p) =>
+      Math.abs(p.u - 0.5) < Math.abs(best.u - 0.5) ? p : best
+    );
+    expect(directOpl).toBeCloseTo(nearest.opl, 3);
   });
 
   it('detects total internal reflection when n2 < n1 past critical angle', () => {
@@ -82,11 +89,26 @@ describe('Huygens, Fresnel, and Airy engines', () => {
     expect(folded.cuspOverlap).toBe(true);
   });
 
-  it('computes Arago-Poisson spot and zone-plate gain above free-space intensity', () => {
+  it('computes exact circular Fresnel zone intensities (4, 0, 4, 0), Arago spot, zone plate, and 1D Cornu edge', () => {
+    const z1 = computeFresnelZones({...DEFAULT_OPTICAL_STATE, obstructionMode: 'open', fresnelZones: 1});
+    const z2 = computeFresnelZones({...DEFAULT_OPTICAL_STATE, obstructionMode: 'open', fresnelZones: 2});
+    const z3 = computeFresnelZones({...DEFAULT_OPTICAL_STATE, obstructionMode: 'open', fresnelZones: 3});
+    const z4 = computeFresnelZones({...DEFAULT_OPTICAL_STATE, obstructionMode: 'open', fresnelZones: 4});
+    expect(z1.isCornu).toBe(false);
+    expect(z1.relativeIntensity).toBeCloseTo(3.94, 1);
+    expect(z2.relativeIntensity).toBeLessThan(0.05);
+    expect(z3.relativeIntensity).toBeCloseTo(3.83, 1);
+    expect(z4.relativeIntensity).toBeLessThan(0.05);
+
+    const edge = computeFresnelZones({...DEFAULT_OPTICAL_STATE, obstructionMode: 'half_plane', fresnelZones: 4});
+    expect(edge.isCornu).toBe(true);
+    expect(edge.relativeIntensity).toBeCloseTo(0.25, 2);
+
     const disk = computeFresnelZones({...DEFAULT_OPTICAL_STATE, obstructionMode: 'opaque_disk', fresnelZones: 6});
     const plate = computeFresnelZones({...DEFAULT_OPTICAL_STATE, obstructionMode: 'zone_plate', fresnelZones: 8});
-    expect(disk.relativeIntensity).toBeGreaterThan(0.5);
-    expect(plate.relativeIntensity).toBeGreaterThan(1.0);
+    expect(disk.relativeIntensity).toBeGreaterThan(0.7);
+    expect(disk.relativeIntensity).toBeLessThanOrEqual(1.0);
+    expect(plate.relativeIntensity).toBeGreaterThan(50);
   });
 
   it('scales Airy boundary-layer width positively with wavelength and fold radius', () => {
